@@ -1,6 +1,6 @@
 <div class="explore-layout">
   <!-- Search header component -->
-  <app-search-header (filterToggle)="toggleMobileFilters(true)" />
+  <app-search-header (filterToggle)="toggleMobileFilters(true)" (searchChange)="onSearchChange($event)" />
 
   <!-- Product Toolbar for Pills -->
   <app-product-toolbar [view]="'pills'" [selectedPriceFilterLabel]="selectedPriceLabel"
@@ -16,6 +16,31 @@
     <main class="results-main">
       <!-- Product Toolbar for Header Count & Views -->
       <app-product-toolbar [view]="'header'" [viewMode]="viewMode" (viewModeChange)="viewMode = $event" />
+
+      <!-- Active Filter Chips -->
+      @if (searchQuery || selectedBrandFilter || selectedPriceLabel !== 'All') {
+      <div class="active-filter-chips">
+        @if (searchQuery) {
+        <button class="filter-chip" (click)="onSearchChange('')">
+          <span>Search: "{{ searchQuery }}"</span>
+          <span class="material-symbols-outlined chip-close">close</span>
+        </button>
+        }
+        @if (selectedBrandFilter) {
+        <button class="filter-chip" (click)="selectedBrandFilter = null; onSortChange(selectedSort)">
+          <span>Brand: {{ selectedBrandFilter }}</span>
+          <span class="material-symbols-outlined chip-close">close</span>
+        </button>
+        }
+        @if (selectedPriceLabel !== 'All') {
+        <button class="filter-chip" (click)="onPriceFilterChange({ min: null, max: null, label: 'All' })">
+          <span>Price: {{ selectedPriceLabel }}</span>
+          <span class="material-symbols-outlined chip-close">close</span>
+        </button>
+        }
+        <button class="chip-clear-all" (click)="resetAllFilters()">Clear All</button>
+      </div>
+      }
 
       @if (viewMode === 'list') {
       <!-- Products List (List View) -->
@@ -37,8 +62,16 @@
               <div>
                 <h3 class="prod-title">{{ product.name }}</h3>
                 <p class="prod-store">{{ product.store }}</p>
+                <div class="prod-store-meta">
+                  <span class="prod-meta-pill verified">
+                    <span class="material-symbols-outlined">verified</span> Verified Store
+                  </span>
+                  <span class="prod-meta-pill instore">
+                    <span class="material-symbols-outlined">storefront</span> In-Store Deal
+                  </span>
+                </div>
               </div>
-              <button class="prod-wishlist-btn" (click)="$event.stopPropagation();">
+              <button class="prod-wishlist-btn" [class.wishlisted]="isWishlisted(product.id)" (click)="toggleWishlist(product.id, $event)" aria-label="Toggle wishlist">
                 <span class="material-symbols-outlined">favorite</span>
               </button>
             </div>
@@ -50,15 +83,31 @@
                 <span class="price-discount-badge">{{ product.discount }}% OFF</span>
               </div>
 
-              <div class="prod-countdown">
-                <span class="prod-timer-box">{{ getTimeSegments(product.timerString)[0] }}</span>
-                <span class="prod-timer-colon">:</span>
-                <span class="prod-timer-box">{{ getTimeSegments(product.timerString)[1] }}</span>
-                <span class="prod-timer-colon">:</span>
-                <span class="prod-timer-box">{{ getTimeSegments(product.timerString)[2] }}</span>
+              <div class="prod-right-actions">
+                <div class="prod-countdown">
+                  <span class="prod-timer-box">{{ getTimeSegments(product.timerString)[0] }}</span>
+                  <span class="prod-timer-colon">:</span>
+                  <span class="prod-timer-box">{{ getTimeSegments(product.timerString)[1] }}</span>
+                  <span class="prod-timer-colon">:</span>
+                  <span class="prod-timer-box">{{ getTimeSegments(product.timerString)[2] }}</span>
+                </div>
+                <span class="btn-quick-view">
+                  View Deal <span class="material-symbols-outlined">arrow_forward</span>
+                </span>
               </div>
             </div>
           </div>
+        </div>
+        } @empty {
+        <div class="glass-empty-state">
+          <div class="glass-empty-icon">
+            <span class="material-symbols-outlined">search_off</span>
+          </div>
+          <h3>No Flash Deals Found</h3>
+          <p>Try adjusting your price range or brand filters to see more deals.</p>
+          <button class="glass-empty-btn" (click)="selectedBrandFilter = null; onPriceFilterChange({ min: null, max: null, label: 'All' }); onSortChange('Relevance')">
+            Reset Filters
+          </button>
         </div>
         }
       </div>
@@ -73,7 +122,7 @@
               <span>{{ product.rating }}</span>
               <span class="rating-star">★</span>
             </div>
-            <button class="grid-wishlist-btn" (click)="$event.stopPropagation();">
+            <button class="grid-wishlist-btn" [class.wishlisted]="isWishlisted(product.id)" (click)="toggleWishlist(product.id, $event)" aria-label="Toggle wishlist">
               <span class="material-symbols-outlined">favorite</span>
             </button>
           </div>
@@ -96,6 +145,17 @@
               </div>
             </div>
           </div>
+        </div>
+        } @empty {
+        <div class="glass-empty-state">
+          <div class="glass-empty-icon">
+            <span class="material-symbols-outlined">search_off</span>
+          </div>
+          <h3>No Flash Deals Found</h3>
+          <p>Try adjusting your price range or brand filters to see more deals.</p>
+          <button class="glass-empty-btn" (click)="selectedBrandFilter = null; onPriceFilterChange({ min: null, max: null, label: 'All' }); onSortChange('Relevance')">
+            Reset Filters
+          </button>
         </div>
         }
       </div>

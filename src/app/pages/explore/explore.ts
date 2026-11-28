@@ -76,6 +76,8 @@ export class Explore implements OnInit, OnDestroy {
   mobileFiltersOpen = false;
 
   selectedBrandFilter: string | null = null;
+  searchQuery = '';
+  wishlistedIds = new Set<number>();
 
   constructor(
     private cdr: ChangeDetectorRef,
@@ -128,8 +130,45 @@ export class Explore implements OnInit, OnDestroy {
     this.applyFilters();
   }
 
+  onSearchChange(query: string) {
+    this.searchQuery = query.trim();
+    this.applyFilters();
+  }
+
+  toggleWishlist(productId: number, event: Event) {
+    event.stopPropagation();
+    if (this.wishlistedIds.has(productId)) {
+      this.wishlistedIds.delete(productId);
+    } else {
+      this.wishlistedIds.add(productId);
+    }
+  }
+
+  isWishlisted(productId: number): boolean {
+    return this.wishlistedIds.has(productId);
+  }
+
+  resetAllFilters() {
+    this.selectedBrandFilter = null;
+    this.searchQuery = '';
+    this.selectedMinPrice = null;
+    this.selectedMaxPrice = null;
+    this.selectedPriceLabel = 'All';
+    this.selectedSort = 'relevance';
+    this.selectedSortLabel = 'Sort By';
+    this.applyFilters();
+  }
+
   private applyFilters() {
     let result = [...this.allProducts];
+    if (this.searchQuery) {
+      const q = this.searchQuery.toLowerCase();
+      result = result.filter(p =>
+        p.name.toLowerCase().includes(q) ||
+        p.store.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q)
+      );
+    }
     if (this.selectedMinPrice !== null) {
       result = result.filter(p => p.price >= this.selectedMinPrice!);
     }

@@ -59,6 +59,7 @@
 .explore-search-bar {
   display: flex;
   align-items: center;
+  gap: 8px;
   flex-grow: 1;
   background: rgba(255, 255, 255, 0.65);
   border-radius: 10px;
@@ -67,6 +68,30 @@
   border: 1px solid rgba(255, 255, 255, 0.80);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.04), inset 0 1px 1px 0 rgba(255, 255, 255, 0.8);
   transition: all 0.2s ease-in-out;
+}
+
+.clear-search-btn {
+  background: rgba(241, 245, 249, 0.85);
+  border: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.clear-search-btn:hover {
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.clear-search-btn .material-symbols-outlined {
+  font-size: 16px;
 }
 
 .explore-search-bar:focus-within {

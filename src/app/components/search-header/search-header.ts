@@ -10,10 +10,23 @@ import { CommonModule } from '@angular/common';
 })
 export class SearchHeader {
   @Output() filterToggle = new EventEmitter<void>();
+  @Output() searchChange = new EventEmitter<string>();
   showMobileSearch = false;
+  searchQuery = '';
 
   onFilterClick() {
     this.filterToggle.emit();
+  }
+
+  onSearchInput(event: Event) {
+    const value = (event.target as HTMLInputElement).value;
+    this.searchQuery = value;
+    this.searchChange.emit(value);
+  }
+
+  clearSearch() {
+    this.searchQuery = '';
+    this.searchChange.emit('');
   }
 
   toggleMobileSearch() {
