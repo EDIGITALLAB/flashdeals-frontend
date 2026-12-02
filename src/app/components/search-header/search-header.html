@@ -5,7 +5,12 @@
   </a>
   <div class="explore-search-bar">
     <span class="material-symbols-outlined search-icon-exp">search</span>
-    <input type="text" class="search-input-exp" placeholder="Search for brands, categories or deals...">
+    <input type="text" class="search-input-exp" [value]="searchQuery" (input)="onSearchInput($event)" placeholder="Search for brands, categories or deals...">
+    @if (searchQuery) {
+      <button type="button" class="clear-search-btn" (click)="clearSearch()" aria-label="Clear search">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    }
   </div>
   <a routerLink="/explore" class="header-action-btn-exp">
     <span class="material-symbols-outlined">favorite</span>
@@ -23,7 +28,7 @@
     <div class="mobile-fullsearch-wrap">
       <div class="explore-search-bar mobile-fullsearch-bar">
         <span class="material-symbols-outlined search-icon-exp">search</span>
-        <input type="text" class="search-input-exp" placeholder="Search brands, deals..." autofocus>
+        <input type="text" class="search-input-exp" [value]="searchQuery" (input)="onSearchInput($event)" placeholder="Search brands, deals..." autofocus>
       </div>
       <button class="header-action-btn-exp mobile-icon-btn" (click)="toggleMobileSearch()">
         <span class="material-symbols-outlined">close</span>

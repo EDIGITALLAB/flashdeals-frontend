@@ -18,7 +18,7 @@
                             class="top-hero-banner-img" />
                     </div>
                 </section>
-
+ 
                 <!-- 5. Today's Deals (Amazon Lightning Deals Shelf with Timer & Filter Tabs) -->
                 <section class="deals-section">
                     <div class="section-header d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -236,6 +236,64 @@
                                 </button>
                             </div>
                         </div>
+                    </div>
+                </section>
+
+                <!-- Verified Partner Stores Near You -->
+                <section class="nearby-stores-section mt-5 mb-5">
+                    <div class="section-header d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="header-icon-circle store-circle">
+                                <span class="material-symbols-outlined text-white">storefront</span>
+                            </div>
+                            <div>
+                                <h2 class="section-title mb-0">Verified Stores Near You</h2>
+                                <p class="section-subtext mb-0">Visit local partner shops for instant in-store coupons</p>
+                            </div>
+                        </div>
+                        <a routerLink="/stores" class="view-all-deals-link">
+                            Explore All Stores <span class="material-symbols-outlined align-middle fs-6">chevron_right</span>
+                        </a>
+                    </div>
+
+                    <div class="nearby-stores-grid">
+                        @for (store of nearbyStores; track store.id) {
+                        <div class="nearby-store-card" [routerLink]="['/store-details']" [queryParams]="{ id: store.id }">
+                            <div class="nearby-store-top">
+                                <div class="nearby-store-thumb">
+                                    <img [src]="store.image" [alt]="store.name" class="nearby-store-img" />
+                                </div>
+                                <div class="nearby-store-head-info">
+                                    <div class="nearby-store-title-row">
+                                        <h3 class="nearby-store-name">{{ store.name }}</h3>
+                                        @if (store.verified) {
+                                        <span class="material-symbols-outlined nearby-verified-icon" title="Verified Store">verified</span>
+                                        }
+                                    </div>
+                                    <p class="nearby-store-cat">{{ store.category }}</p>
+                                    <div class="nearby-store-rating-row">
+                                        <span class="nearby-rating-pill">{{ store.rating }} ★</span>
+                                        <span class="nearby-reviews-txt">({{ store.reviewsCount }})</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="nearby-store-meta">
+                                <span class="nearby-meta-item">
+                                    <span class="material-symbols-outlined">location_on</span>
+                                    {{ store.locality }}
+                                </span>
+                                <span class="nearby-distance-badge">{{ store.distance }}</span>
+                            </div>
+
+                            <div class="nearby-store-footer">
+                                <span class="nearby-deals-pill">{{ store.activeDealsCount }} Active Deals</span>
+                                <span class="nearby-visit-cta">
+                                    Visit Store <span class="material-symbols-outlined">arrow_forward</span>
+                                </span>
+                            </div>
+                        </div>
+                        }
                     </div>
                 </section>
 

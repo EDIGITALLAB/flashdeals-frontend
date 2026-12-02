@@ -101,6 +101,61 @@ export class Home implements OnInit, OnDestroy {
   headerSecondsLeft = 2 * 3600 + 14 * 60 + 22;
   headerTimerString = '02 : 14 : 22';
 
+  nearbyStores: PopularStore[] = [
+    {
+      id: 1,
+      name: 'Adidas Performance Hub',
+      category: 'Footwear & Accessories',
+      rating: 4.9,
+      reviewsCount: 184,
+      distance: '1.2 km away',
+      locality: 'Koramangala, Bengaluru',
+      activeDealsCount: 14,
+      featuredOffer: 'Flat 50% OFF In-Store Deals',
+      image: '/adidas_shoe.png',
+      verified: true
+    },
+    {
+      id: 2,
+      name: 'boAt Experience Centre',
+      category: 'Electronics & Audio',
+      rating: 4.8,
+      reviewsCount: 312,
+      distance: '2.5 km away',
+      locality: 'Indiranagar, Bengaluru',
+      activeDealsCount: 22,
+      featuredOffer: 'Up to 70% OFF Flash Coupon',
+      image: '/boat_headphones.png',
+      verified: true
+    },
+    {
+      id: 3,
+      name: 'Royal Fashion Superstore',
+      category: 'Fashion & Apparel',
+      rating: 4.7,
+      reviewsCount: 96,
+      distance: '0.8 km away',
+      locality: 'MG Road, Bengaluru',
+      activeDealsCount: 18,
+      featuredOffer: 'Buy 1 Get 1 Free on Wearables',
+      image: '/myntra_fashion.jpg',
+      verified: true
+    },
+    {
+      id: 5,
+      name: 'Nike Flagship Store',
+      category: 'Footwear & Accessories',
+      rating: 4.9,
+      reviewsCount: 250,
+      distance: '3.1 km away',
+      locality: 'Brigade Road, Bengaluru',
+      activeDealsCount: 19,
+      featuredOffer: 'Flat 55% OFF Running Shoes',
+      image: '/nike_shoe.png',
+      verified: true
+    }
+  ];
+
 
   // Amazon-Style Signature Quad Cards (4 Categories / 2x2 Grid)
   quadCards = [

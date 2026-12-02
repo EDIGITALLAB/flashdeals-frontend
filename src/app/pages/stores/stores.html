@@ -47,15 +47,6 @@
             />
             <button class="btn-clear" *ngIf="searchQuery" (click)="searchQuery = ''">✕</button>
           </div>
-
-          <div class="sort-select-wrapper">
-            <label class="sort-label">Sort By:</label>
-            <select class="sort-dropdown" [(ngModel)]="selectedSort">
-              <option value="popular">🔥 Most Popular</option>
-              <option value="rating">⭐ Highest Rated</option>
-              <option value="deals">🏷️ Most Active Deals</option>
-            </select>
-          </div>
         </div>
 
         <!-- Category Filter Pills Bar -->
@@ -97,12 +88,6 @@
                     <span class="reviews-text">({{ store.reviewsCount }} ratings)</span>
                   </div>
                 </div>
-              </div>
-
-              <!-- Offer Highlight Ribbon -->
-              <div class="offer-ribbon-box">
-                <span class="ribbon-icon">🏷️</span>
-                <span class="ribbon-text">{{ store.featuredOffer }}</span>
               </div>
 
               <!-- Store Details List (Address & Timings) -->
