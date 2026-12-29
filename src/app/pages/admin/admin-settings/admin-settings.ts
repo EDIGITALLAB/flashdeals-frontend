@@ -1,6 +1,8 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ToastService } from '../../../services/toast.service';
+
 @Component({
   selector: 'app-admin-settings',
   standalone: true,
@@ -13,10 +15,10 @@ export class AdminSettings {
   supportEmail: string = 'support@flashdeals.com';
   autoApproveDeals: boolean = true;
   emailNotifications: boolean = true;
-  saved: boolean = false;
+
+  constructor(private toast: ToastService) {}
 
   saveSettings() {
-    this.saved = true;
-    setTimeout(() => this.saved = false, 3000);
+    this.toast.success('Settings saved successfully!');
   }
 }

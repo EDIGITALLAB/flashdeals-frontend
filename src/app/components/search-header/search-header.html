@@ -12,9 +12,23 @@
       </button>
     }
   </div>
-  <a routerLink="/explore" class="header-action-btn-exp">
+  <app-state-picker [compact]="true" />
+  <button
+    type="button"
+    class="header-action-btn-exp"
+    (click)="onWishlistClick()"
+    [style.color]="wishlistActive ? '#ff3f6c' : ''"
+    [style.background]="wishlistActive ? '#fff0f3' : ''"
+    [title]="wishlistActive ? 'Show all live deals' : 'Show saved wishlist deals'"
+    style="position: relative;"
+  >
     <span class="material-symbols-outlined">favorite</span>
-  </a>
+    @if (wishlistCount > 0) {
+      <span style="position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; border-radius: 999px; background: #ff3f6c; color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px;">
+        {{ wishlistCount }}
+      </span>
+    }
+  </button>
   <button class="header-action-btn-exp" (click)="onFilterClick()">
     <span class="material-symbols-outlined">tune</span>
   </button>
@@ -42,12 +56,24 @@
     </a>
     <span class="mobile-page-label">Explore</span>
     <div class="mobile-header-actions">
+      <app-state-picker [compact]="true" />
       <button class="header-action-btn-exp mobile-icon-btn" (click)="toggleMobileSearch()">
         <span class="material-symbols-outlined">search</span>
       </button>
-      <a routerLink="/explore" class="header-action-btn-exp mobile-icon-btn">
+      <button
+        type="button"
+        class="header-action-btn-exp mobile-icon-btn"
+        (click)="onWishlistClick()"
+        [style.color]="wishlistActive ? '#ff3f6c' : ''"
+        style="position: relative;"
+      >
         <span class="material-symbols-outlined">favorite</span>
-      </a>
+        @if (wishlistCount > 0) {
+          <span style="position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; border-radius: 999px; background: #ff3f6c; color: #fff; font-size: 9px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; padding: 0 3px;">
+            {{ wishlistCount }}
+          </span>
+        }
+      </button>
       <button class="header-action-btn-exp mobile-icon-btn" (click)="onFilterClick()">
         <span class="material-symbols-outlined">tune</span>
       </button>

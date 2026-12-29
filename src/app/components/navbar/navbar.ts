@@ -1,45 +1,100 @@
-import { Component, HostListener, ElementRef, OnInit } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
+import { NotificationService } from '../../services/notification.service';
 import { SidebarService } from '../../services/sidebar.service';
 import { ThemeService } from '../../services/theme.service';
+import { WishlistService } from '../../services/wishlist.service';
+import { StatePickerComponent } from '../state-picker/state-picker';
+import { NotificationDropdownComponent } from '../notification-dropdown/notification-dropdown';
 
 @Component({
   selector: 'app-navbar',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, StatePickerComponent, NotificationDropdownComponent],
   templateUrl: './navbar.html',
   styleUrl: './navbar.css',
 })
-export class Navbar implements OnInit {
-  selectedLocation = 'Bengaluru';
-  showDropdown = false;
+export class Navbar {
+  readonly authService = inject(AuthService);
+  readonly wishlistService = inject(WishlistService);
+  private readonly notificationService = inject(NotificationService);
+  @ViewChild('profileMenuContainer') profileMenuContainer?: ElementRef<HTMLElement>;
+
+  navSearchQuery = '';
   showMobileSearch = false;
-  locations = ['Bengaluru', 'Mumbai', 'Delhi NCR', 'Pune', 'Hyderabad', 'Chennai', 'Kolkata'];
+  showProfileMenu = false;
 
   constructor(
-    private elementRef: ElementRef,
     private router: Router,
     public sidebarService: SidebarService,
     public themeService: ThemeService
   ) {}
 
-  ngOnInit() {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('flashdeals_user_location');
-        if (saved && this.locations.includes(saved)) {
-          this.selectedLocation = saved;
-        }
-      } catch (e) {}
+  get activeDisplayName(): string {
+    return this.authService.activeDisplayName();
+  }
+
+  get activeInitial(): string {
+    return this.authService.activeInitial() || 'U';
+  }
+
+  get activeSubtext(): string {
+    const user = this.authService.activeUser();
+    return user?.email || user?.mobile || 'Signed in account';
+  }
+
+  get activeProfileRoute(): string {
+    return this.authService.isAdmin() || this.authService.isSeller()
+      ? this.authService.portalRoute('profile')
+      : '/profile';
+  }
+
+  toggleProfileMenu(event: Event) {
+    event.stopPropagation();
+    this.showProfileMenu = !this.showProfileMenu;
+  }
+
+  closeProfileMenu() {
+    this.showProfileMenu = false;
+  }
+
+  logoutActiveUser() {
+    this.showProfileMenu = false;
+    this.authService.logout('all');
+    if (this.router.url.startsWith('/profile')) {
+      this.router.navigate(['/']);
     }
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: Event) {
+    if (!this.showProfileMenu) return;
+    const container = this.profileMenuContainer?.nativeElement;
+    if (container && !container.contains(event.target as Node)) {
+      this.showProfileMenu = false;
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey() {
+    this.showProfileMenu = false;
   }
 
   toggleSidebar() {
     this.sidebarService.toggle();
   }
 
-  goToNotifications() {
-    this.router.navigate(['/notifications']);
+  onSearchSubmit() {
+    const q = this.navSearchQuery.trim();
+    if (q.length >= 2) {
+      this.notificationService.recordSearchInterest(q);
+    }
+    this.showMobileSearch = false;
+    this.router.navigate(['/explore'], {
+      queryParams: q ? { q } : {},
+    });
   }
 
   goToMyDeals() {
@@ -47,38 +102,10 @@ export class Navbar implements OnInit {
   }
 
   goToWishlist() {
-    this.router.navigate(['/explore']);
-  }
-
-  toggleDropdown(event?: Event) {
-    if (event) {
-      event.stopPropagation();
-    }
-    this.showDropdown = !this.showDropdown;
-  }
-
-  selectLocation(loc: string, event?: Event) {
-    if (event) {
-      event.stopPropagation();
-    }
-    this.selectedLocation = loc;
-    this.showDropdown = false;
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('flashdeals_user_location', loc);
-      } catch (e) {}
-    }
+    this.router.navigate(['/explore'], { queryParams: { wishlist: 'true' } });
   }
 
   toggleMobileSearch() {
     this.showMobileSearch = !this.showMobileSearch;
-  }
-
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent) {
-    const container = this.elementRef.nativeElement.querySelector('.location-picker-container');
-    if (this.showDropdown && container && !container.contains(event.target as Node)) {
-      this.showDropdown = false;
-    }
   }
 }

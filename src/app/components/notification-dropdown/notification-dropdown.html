@@ -1,0 +1,89 @@
+<div class="notif-dropdown-container">
+  <button
+    type="button"
+    class="icon-btn notification-btn"
+    [class.active]="showDropdown()"
+    (click)="toggleDropdown($event)"
+    title="Notifications"
+    aria-label="Notifications"
+  >
+    <span class="material-symbols-outlined">notifications</span>
+    @if (unreadCount() > 0) {
+      <span class="badge">{{ unreadCount() > 9 ? '9+' : unreadCount() }}</span>
+    }
+  </button>
+
+  @if (showDropdown()) {
+    <div class="notif-dropdown-panel" (click)="$event.stopPropagation()">
+      <div class="notif-panel-header">
+        <div class="notif-header-left">
+          <span class="notif-header-title">Notifications</span>
+          @if (unreadCount() > 0) {
+            <span class="notif-unread-pill">{{ unreadCount() }} new</span>
+          }
+        </div>
+        @if (unreadCount() > 0) {
+          <button type="button" class="notif-mark-all-btn" (click)="markAllRead($event)">
+            Mark all read
+          </button>
+        }
+      </div>
+
+      <div class="notif-list-body">
+        @if (isLoading()) {
+          <div class="notif-skeleton-list">
+            @for (row of [1, 2, 3]; track row) {
+              <div class="notif-skeleton-row">
+                <div class="notif-skel-circle"></div>
+                <div class="notif-skel-lines">
+                  <div class="notif-skel-line short"></div>
+                  <div class="notif-skel-line long"></div>
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          @for (item of items(); track item.id) {
+            <button
+              type="button"
+              class="notif-item-row"
+              [class.unread]="!item.isRead"
+              (click)="onNotificationClick(item, $event)"
+            >
+              <div class="notif-item-icon">
+                <span class="material-symbols-outlined">{{ item.icon }}</span>
+              </div>
+              <div class="notif-item-content">
+                <div class="notif-item-top">
+                  <span class="notif-item-title">{{ item.title }}</span>
+                  <span class="notif-item-time">{{ item.timeString }}</span>
+                </div>
+                <p class="notif-item-msg">{{ item.message }}</p>
+              </div>
+              @if (!item.isRead) {
+                <span class="notif-unread-dot"></span>
+              }
+            </button>
+          } @empty {
+            <div class="notif-empty-state">
+              <span class="material-symbols-outlined">notifications_none</span>
+              <p>You're all caught up! No notifications yet.</p>
+            </div>
+          }
+        }
+      </div>
+
+      <div class="notif-panel-footer">
+        @if (!isAuthenticated()) {
+          <a routerLink="/login" (click)="closeDropdown()" class="notif-footer-link muted">
+            Sign in for deal alerts
+          </a>
+        }
+        <button type="button" class="notif-footer-link" (click)="viewAllNotifications($event)">
+          {{ isAuthenticated() ? 'View All Notifications' : 'Browse All Deals' }}
+          <span class="material-symbols-outlined">arrow_forward</span>
+        </button>
+      </div>
+    </div>
+  }
+</div>

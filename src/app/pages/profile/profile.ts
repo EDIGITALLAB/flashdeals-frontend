@@ -1,8 +1,10 @@
-import { Component } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ProfileSidebar } from '../../components/profile-sidebar/profile-sidebar';
+import { AuthService } from '../../services/auth.service';
+import { ToastService } from '../../services/toast.service';
 
 @Component({
   selector: 'app-profile',
@@ -11,18 +13,33 @@ import { ProfileSidebar } from '../../components/profile-sidebar/profile-sidebar
   styleUrl: './profile.css',
 })
 export class Profile {
+  readonly authService = inject(AuthService);
+  private toast = inject(ToastService);
+
   selectedTab: string = 'personal';
   mobileView: 'sidebar' | 'details' = 'sidebar'; // mobile pe sidebar ya details dikhe
 
   // Personal Info Form Model
   personalInfo = {
-    firstName: 'Rahul',
-    lastName: 'Sharma',
-    email: 'rahul.sharma@email.com',
-    phone: '+91 98765 43210',
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
     gender: 'male',
-    dob: '1995-08-15'
+    dob: ''
   };
+
+  constructor() {
+    effect(() => {
+      const user = this.authService.activeUser();
+      this.personalInfo = {
+        ...this.personalInfo,
+        firstName: user?.firstName || '',
+        email: user?.email || '',
+        phone: user?.mobile || '',
+      };
+    });
+  }
 
   isEditingPersonal: boolean = false;
 
@@ -109,7 +126,8 @@ export class Profile {
 
   savePersonal() {
     this.isEditingPersonal = false;
-    alert('Personal information updated successfully!');
+    this.authService.updateSessionUser(this.personalInfo.firstName, this.personalInfo.email);
+    this.toast.success('Personal information updated successfully!');
   }
 
   toggleInterest(index: number) {

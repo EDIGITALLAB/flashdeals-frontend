@@ -1,30 +1,259 @@
-<div class="page-container">
-        <div class="page-header">
-          <div>
-            <h1 class="page-title">Users Management</h1>
-            <p class="page-subtitle">View and manage platform users and roles</p>
-          </div>
-        </div>
+<div class="page-container fixed-table-layout">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Users Management</h1>
+      <p class="page-subtitle">View and manage platform users and roles</p>
+    </div>
+  </div>
 
-        <div class="card table-card">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Joined Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let u of users">
-                <td class="font-semibold">{{u.name}}</td>
-                <td>{{u.email}}</td>
-                <td><span class="role-badge">{{u.role}}</span></td>
-                <td><span class="badge" [class.badge-success]="u.status === 'Active'" [class.badge-gray]="u.status !== 'Active'">{{u.status}}</span></td>
-                <td>{{u.joined}}</td>
-              </tr>
-            </tbody>
-          </table>
+  <!-- Search & Filter Bar -->
+  <div class="filter-bar">
+    <div class="filter-controls">
+      <div class="filter-search">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <input
+          type="text"
+          class="filter-input"
+          placeholder="Search by name, email or mobile..."
+          [(ngModel)]="searchQuery"
+          (ngModelChange)="onSearchInput()"
+          name="searchQuery"
+        />
       </div>
+
+      <div class="filter-group">
+        <select class="filter-select" [(ngModel)]="roleFilter" (ngModelChange)="onFilterChange()" name="roleFilter">
+          <option value="ALL">All Roles</option>
+          <option value="CUSTOMER">Customer</option>
+          <option value="SELLER">Seller</option>
+          <option value="ADMIN">Admin</option>
+          <option value="NONE">No Role</option>
+        </select>
+
+        <select class="filter-select" [(ngModel)]="statusFilter" (ngModelChange)="onFilterChange()" name="statusFilter">
+          <option value="ALL">All Status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="SUSPENDED">Suspended</option>
+          <option value="LOCKED">Locked</option>
+          <option value="INACTIVE">Inactive</option>
+          <option value="DELETED">Deleted</option>
+        </select>
+
+        <button
+          *ngIf="hasActiveFilters"
+          type="button"
+          class="btn-reset"
+          (click)="resetFilters()"
+        >
+          ✕ Reset
+        </button>
+      </div>
+    </div>
+
+    <div class="filter-count">
+      <span class="count-pill">{{ totalElements }} users</span>
+    </div>
+  </div>
+
+  <div class="card table-card fixed-table-card">
+    <div *ngIf="isTableLoading" class="table-loading-bar"></div>
+
+    <div class="table-scroll-area">
+      <app-skeleton-loader
+        *ngIf="isLoading || isTableLoading"
+        variant="table"
+        [rows]="pageSize > 6 ? 6 : pageSize"
+        [columns]="6"
+        [hasAvatar]="false"
+      ></app-skeleton-loader>
+
+      <table class="data-table" *ngIf="!isLoading && !isTableLoading">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email / Mobile</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Joined Date</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let u of filteredUsers">
+          <td class="font-semibold">{{getFullName(u)}}</td>
+          <td>
+            <div>{{u.email || '—'}}</div>
+            <div class="sub-text" *ngIf="u.mobile">{{u.mobile}}</div>
+          </td>
+          <td><span class="role-badge">{{u.role || '—'}}</span></td>
+          <td>
+            <span
+              class="badge"
+              [class.badge-danger]="u.deleted || u.status === 'SUSPENDED'"
+              [class.badge-warning]="!u.deleted && u.status === 'LOCKED'"
+              [class.badge-success]="!u.deleted && u.status === 'ACTIVE'"
+              [class.badge-gray]="!u.deleted && u.status === 'INACTIVE'"
+            >
+              {{u.deleted ? 'DELETED' : u.status}}
+            </span>
+            <div class="status-reason-note" *ngIf="u.status !== 'ACTIVE' && u.statusReason" [title]="u.statusReason">
+              Reason: {{ u.statusReason }}
+            </div>
+          </td>
+          <td>{{u.createdDate ? (u.createdDate | date:'dd MMM yyyy') : '-'}}</td>
+          <td>
+            <div class="user-action-btns" *ngIf="!isSelfUser(u) && !u.deleted">
+              <a
+                *ngIf="u.role === 'SELLER'"
+                [routerLink]="['/admin/seller-inventory']"
+                [queryParams]="{ sellerUserId: u.userId }"
+                class="btn-action-pill info"
+                title="View seller products and deals"
+              >
+                Products
+              </a>
+              <button
+                *ngIf="u.status === 'ACTIVE'"
+                type="button"
+                class="btn-action-pill warn"
+                (click)="openManageModal(u, 'SUSPENDED')"
+                [disabled]="isUpdating"
+                title="Suspend / block account"
+              >
+                Suspend
+              </button>
+              <button
+                *ngIf="u.status !== 'ACTIVE'"
+                type="button"
+                class="btn-action-pill success"
+                (click)="quickActivateUser(u)"
+                [disabled]="isUpdating"
+                title="Reactivate account"
+              >
+                Activate
+              </button>
+              <button
+                type="button"
+                class="btn-action-icon"
+                (click)="openManageModal(u)"
+                title="Manage status & role"
+              >
+                ⚙️
+              </button>
+              <button
+                type="button"
+                class="btn-action-icon delete"
+                (click)="requestDeleteUser(u)"
+                [disabled]="isDeleting"
+                title="Delete / archive account"
+              >
+                🗑️
+              </button>
+            </div>
+            <span *ngIf="isSelfUser(u)" class="self-tag">Current Admin</span>
+            <span *ngIf="!isSelfUser(u) && u.deleted" class="self-tag">Archived</span>
+          </td>
+        </tr>
+        <tr *ngIf="filteredUsers.length === 0">
+          <td colspan="6" style="text-align: center; color: #7e818c; padding: 24px;">
+            {{hasActiveFilters ? 'No users match the selected filters.' : 'No users found in database.'}}
+          </td>
+        </tr>
+      </tbody>
+      </table>
+    </div>
+
+    <app-pagination-bar
+      *ngIf="!isLoading"
+      [page]="currentPage"
+      [size]="pageSize"
+      [totalElements]="totalElements"
+      [totalPages]="totalPages"
+      itemLabel="users"
+      (pageChange)="onPageChange($event)"
+    ></app-pagination-bar>
+  </div>
+</div>
+
+<!-- Manage Account Status & Role Modal -->
+<div class="modal-backdrop" *ngIf="manageTargetUser" (click)="closeManageModal()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3>Manage Account: {{ getFullName(manageTargetUser) }}</h3>
+        <span class="modal-sub">{{ manageTargetUser.email || manageTargetUser.mobile }}</span>
+      </div>
+      <button type="button" class="modal-close" (click)="closeManageModal()">×</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="impact-banner warn" *ngIf="editStatus !== 'ACTIVE' && (manageTargetUser.role === 'SELLER' || editRole === 'SELLER')">
+        Suspending, locking, or deactivating a Seller immediately revokes portal access, suspends/deactivates their store, and pauses all active and scheduled deals.
+      </div>
+      <div class="impact-banner info" *ngIf="editStatus === 'ACTIVE' && manageTargetUser.status !== 'ACTIVE' && (manageTargetUser.role === 'SELLER' || editRole === 'SELLER')">
+        Reactivating this Seller restores portal login access and sets their store back to Active.
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Account Status</label>
+        <select class="form-control" [(ngModel)]="editStatus" name="editStatus">
+          <option value="ACTIVE">ACTIVE — Full portal &amp; selling access</option>
+          <option value="SUSPENDED">SUSPENDED — Blocked for policy / compliance</option>
+          <option value="LOCKED">LOCKED — Security hold (blocked)</option>
+          <option value="INACTIVE">INACTIVE — Deactivated on hold</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-top: 12px;">
+        <label class="form-label">Account Role</label>
+        <select class="form-control" [(ngModel)]="editRole" name="editRole">
+          <option value="CUSTOMER">CUSTOMER</option>
+          <option value="SELLER">SELLER</option>
+          <option value="ADMIN">ADMIN</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-top: 12px;" *ngIf="editStatus !== 'ACTIVE'">
+        <label class="form-label">Reason / Compliance Note (Shown to User / Seller)</label>
+        <div class="preset-reason-chips">
+          <button type="button" class="reason-chip" (click)="applyQuickReason('Policy violation')">Policy violation</button>
+          <button type="button" class="reason-chip" (click)="applyQuickReason('Suspicious account activity')">Suspicious activity</button>
+          <button type="button" class="reason-chip" (click)="applyQuickReason('KYC / document compliance hold')">KYC hold</button>
+          <button type="button" class="reason-chip" (click)="applyQuickReason('Customer complaints on product quality')">Quality complaints</button>
+        </div>
+        <textarea
+          class="form-control"
+          rows="3"
+          [(ngModel)]="statusReason"
+          name="statusReason"
+          placeholder="e.g. Policy violation, counterfeit reports, or KYC compliance review required..."
+        ></textarea>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-modal-outline" (click)="closeManageModal()">Cancel</button>
+      <button
+        type="button"
+        class="btn-modal-primary"
+        [class.danger]="editStatus !== 'ACTIVE'"
+        (click)="saveAccountChanges()"
+        [disabled]="isUpdating"
+      >
+        {{ isUpdating ? 'Updating...' : 'Apply Changes' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<app-confirm-delete-modal
+  [isOpen]="pendingDeleteUser !== null"
+  title="Archive & Deactivate User"
+  [itemName]="pendingDeleteUser ? getFullName(pendingDeleteUser) : ''"
+  [isDeleting]="isDeleting"
+  (confirmed)="confirmDeleteUser()"
+  (cancelled)="cancelDeleteUser()"
+></app-confirm-delete-modal>

@@ -734,3 +734,8 @@
     display: none;
   }
 }
+
+.products-grid-horizontal > .glass-empty-state {
+  grid-column: 1 / -1;
+  width: 100%;
+}

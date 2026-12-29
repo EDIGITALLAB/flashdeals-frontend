@@ -1,0 +1,223 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{{ isSeller ? 'Store & Account Profile' : 'Account Profile' }}</h1>
+      <p class="page-subtitle">
+        {{ isSeller ? 'Manage your owner details, store information, timings and legal documents' : 'Update your administrator account information' }}
+      </p>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <span class="status-pill" *ngIf="isSeller && approvalStatus">Store: {{ approvalStatus }}</span>
+      <a [routerLink]="authService.portalRoute('dashboard')" class="btn-secondary">← Back to Dashboard</a>
+    </div>
+  </div>
+
+  <app-skeleton-loader
+    *ngIf="isLoading"
+    variant="form"
+    [cards]="isSeller ? 3 : 1"
+    [fieldsPerCard]="4"
+  ></app-skeleton-loader>
+
+  <form *ngIf="!isLoading" (ngSubmit)="saveProfile()" class="profile-sections">
+    <!-- 1. Owner / User Details -->
+    <div class="card form-card">
+      <div class="section-header">
+        <h3>{{ isSeller ? 'Owner & Login Information' : 'Admin Account Information' }}</h3>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">First Name <span class="required">*</span></label>
+          <input type="text" class="form-control" [(ngModel)]="firstName" name="firstName" required />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Last Name / Title</label>
+          <input type="text" class="form-control" [(ngModel)]="lastName" name="lastName" placeholder="Optional surname or title" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input
+            type="email"
+            class="form-control"
+            [(ngModel)]="email"
+            name="email"
+            [readonly]="isSeller"
+            [class.readonly-input]="isSeller"
+          />
+          <small *ngIf="isSeller" class="field-hint">Registered login email (verified)</small>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Registered Mobile</label>
+          <input type="text" class="form-control readonly-input" [value]="mobile || '—'" readonly />
+          <small class="field-hint">WhatsApp / OTP verified mobile number</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Store Information (Seller Only) -->
+    <div class="card form-card" *ngIf="isSeller">
+      <div class="section-header">
+        <h3>Store & Location Details</h3>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Store / Business Name <span class="required">*</span></label>
+          <input type="text" class="form-control" [(ngModel)]="businessName" name="businessName" required />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Store Category</label>
+          <select class="form-control" [(ngModel)]="storeCategory" name="storeCategory">
+            <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Store Type</label>
+          <select class="form-control" [(ngModel)]="storeType" name="storeType">
+            <option value="OFFLINE">Offline / Physical Store</option>
+            <option value="ONLINE">Online Only</option>
+            <option value="HYBRID">Hybrid (Online & Offline)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Customer Support Phone</label>
+          <input type="text" class="form-control" [(ngModel)]="customerContact" name="customerContact" placeholder="e.g. +919876543210" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Store Opening Hours</label>
+          <input type="text" class="form-control" [(ngModel)]="timings" name="timings" placeholder="e.g. 10:00 AM - 09:30 PM (Mon - Sun)" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Website URL</label>
+          <input type="url" class="form-control" [(ngModel)]="websiteUrl" name="websiteUrl" placeholder="https://yourstore.com" />
+        </div>
+
+        <div class="form-group col-span-2">
+          <label class="form-label">Complete Shop Address</label>
+          <input type="text" class="form-control" [(ngModel)]="address" name="address" placeholder="Shop no., Street, Area" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">City</label>
+          <input type="text" class="form-control" [(ngModel)]="city" name="city" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">State</label>
+          <input type="text" class="form-control" [(ngModel)]="state" name="state" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Pincode</label>
+          <input type="text" class="form-control" [(ngModel)]="pincode" name="pincode" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Google Maps Location Link</label>
+          <div style="display: flex; gap: 8px;">
+            <input type="url" class="form-control" [(ngModel)]="googleMapsUrl" name="googleMapsUrl" placeholder="https://maps.google.com/..." />
+            <button type="button" class="btn-outline" (click)="detectLocation()" [disabled]="isDetectingLocation">
+              {{ isDetectingLocation ? 'Detecting...' : 'Detect GPS' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group col-span-2">
+          <label class="form-label">Store Front Photo / Branding</label>
+          <div class="store-photo-row">
+            <img *ngIf="storePhotoUrl" [src]="storePhotoUrl" alt="Store Front" class="store-preview-inline" />
+            <div *ngIf="!storePhotoUrl" class="doc-missing">No store photo uploaded yet</div>
+            <label class="btn-upload">
+              {{ uploadingField === 'photo' ? 'Uploading...' : (storePhotoUrl ? 'Change Store Photo' : 'Upload Store Photo') }}
+              <input type="file" hidden accept="image/*" (change)="uploadDocument($event, 'photo')" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Legal & Verification Details (Seller Only - Locked after Approval) -->
+    <div class="card form-card" *ngIf="isSeller">
+      <div class="section-header section-header-row">
+        <h3>Tax & Legal KYC Documents</h3>
+        <span class="kyc-verified-badge" *ngIf="isKycLocked">🔒 Verified &amp; Locked</span>
+      </div>
+
+      <div class="kyc-lock-notice" *ngIf="isKycLocked">
+        Your GST / PAN details and legal KYC documents have been verified by Admin and are locked for security. Contact FlashDeals Partner Support if a legal entity update is required.
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">GST / Trade License Number</label>
+          <input
+            type="text"
+            class="form-control"
+            [(ngModel)]="gstNumber"
+            name="gstNumber"
+            [readonly]="isKycLocked"
+            [class.readonly-input]="isKycLocked"
+            placeholder="Optional"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">PAN Number</label>
+          <input
+            type="text"
+            class="form-control"
+            [(ngModel)]="panNumber"
+            name="panNumber"
+            [readonly]="isKycLocked"
+            [class.readonly-input]="isKycLocked"
+            placeholder="Not submitted"
+          />
+        </div>
+      </div>
+
+      <div class="doc-upload-grid two-col">
+        <div class="doc-box">
+          <div class="doc-box-top">
+            <div class="doc-title">GST / Trade License Document</div>
+            <span class="verified-mini-pill" *ngIf="isKycLocked">Verified</span>
+          </div>
+          <a *ngIf="gstDocUrl" [href]="gstDocUrl" target="_blank" class="doc-link">View Uploaded File ↗</a>
+          <span *ngIf="!gstDocUrl" class="doc-missing">Not submitted</span>
+          <label class="btn-upload" *ngIf="!isKycLocked">
+            {{ uploadingField === 'gst' ? 'Uploading...' : (gstDocUrl ? 'Replace File' : 'Upload File') }}
+            <input type="file" hidden accept="image/*,.pdf" (change)="uploadDocument($event, 'gst')" />
+          </label>
+        </div>
+
+        <div class="doc-box">
+          <div class="doc-box-top">
+            <div class="doc-title">PAN Card Copy</div>
+            <span class="verified-mini-pill" *ngIf="isKycLocked">Verified</span>
+          </div>
+          <a *ngIf="panDocUrl" [href]="panDocUrl" target="_blank" class="doc-link">View Uploaded File ↗</a>
+          <span *ngIf="!panDocUrl" class="doc-missing">Not submitted</span>
+          <label class="btn-upload" *ngIf="!isKycLocked">
+            {{ uploadingField === 'pan' ? 'Uploading...' : (panDocUrl ? 'Replace File' : 'Upload File') }}
+            <input type="file" hidden accept="image/*,.pdf" (change)="uploadDocument($event, 'pan')" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary" [disabled]="isSaving || uploadingField !== null">
+        {{ isSaving ? 'Saving Changes...' : 'Save Changes' }}
+      </button>
+    </div>
+  </form>
+</div>

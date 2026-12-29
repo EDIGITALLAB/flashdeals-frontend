@@ -22,8 +22,8 @@ app-main-sidebar {
   display: block;
   flex-shrink: 0;
   position: sticky;
-  top: 80px;
-  height: calc(100vh - 80px);
+  top: calc(80px + var(--preview-bar-h, 0px));
+  height: calc(100vh - 80px - var(--preview-bar-h, 0px));
   align-self: flex-start;
   z-index: 100;
   transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);

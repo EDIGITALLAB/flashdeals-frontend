@@ -2,18 +2,18 @@
   <nav class="sidebar-nav">
     <ul>
       <li>
-        <a routerLink="/admin/dashboard" class="nav-item" routerLinkActive="active">
+        <a [routerLink]="authService.portalRoute('dashboard')" class="nav-item" routerLinkActive="active">
           <span class="material-symbols-outlined nav-icon">grid_view</span>
           <span class="nav-label">Dashboard</span>
         </a>
       </li>
-      <li>
+      <li *ngIf="isAdmin">
         <a routerLink="/admin/brands" class="nav-item" routerLinkActive="active">
           <span class="material-symbols-outlined nav-icon">stars</span>
           <span class="nav-label">Brands</span>
         </a>
       </li>
-      <li>
+      <li *ngIf="isAdmin">
         <a routerLink="/admin/categories" class="nav-item" routerLinkActive="active">
           <span class="material-symbols-outlined nav-icon">category</span>
           <span class="nav-label">Categories</span>
@@ -29,59 +29,77 @@
         </div>
         <ul class="submenu" *ngIf="dealsExpanded">
           <li>
-            <a routerLink="/admin/add-deal" class="submenu-item" routerLinkActive="active">
+            <a [routerLink]="authService.portalRoute('add-deal')" class="submenu-item" routerLinkActive="active">
               <span class="bullet"></span> Add New Deal
             </a>
           </li>
           <li>
-            <a routerLink="/admin/manage-deals" class="submenu-item" routerLinkActive="active">
+            <a [routerLink]="authService.portalRoute('manage-deals')" class="submenu-item" routerLinkActive="active">
               <span class="bullet"></span> Manage Deals
             </a>
           </li>
           <li>
-            <a routerLink="/admin/scheduled-deals" class="submenu-item" routerLinkActive="active">
+            <a [routerLink]="authService.portalRoute('scheduled-deals')" class="submenu-item" routerLinkActive="active">
               <span class="bullet"></span> Schedule Deals
             </a>
           </li>
           <li>
-            <a routerLink="/admin/deal-analytics" class="submenu-item" routerLinkActive="active">
+            <a [routerLink]="authService.portalRoute('deal-analytics')" class="submenu-item" routerLinkActive="active">
               <span class="bullet"></span> Deal Analytics
             </a>
           </li>
         </ul>
       </li>
 
-      <li>
+      <li *ngIf="isAdmin">
         <a routerLink="/admin/notifications" class="nav-item" routerLinkActive="active">
           <span class="material-symbols-outlined nav-icon">notifications</span>
           <span class="nav-label">Notifications</span>
         </a>
       </li>
-      <li>
+      <li *ngIf="isAdmin">
+        <a routerLink="/admin/sellers" class="nav-item" routerLinkActive="active">
+          <span class="material-symbols-outlined nav-icon">storefront</span>
+          <span class="nav-label">Seller Approvals</span>
+        </a>
+      </li>
+      <li *ngIf="isAdmin">
+        <a routerLink="/admin/seller-inventory" class="nav-item" routerLinkActive="active">
+          <span class="material-symbols-outlined nav-icon">inventory</span>
+          <span class="nav-label">Seller Products</span>
+        </a>
+      </li>
+      <li *ngIf="isAdmin">
         <a routerLink="/admin/users" class="nav-item" routerLinkActive="active">
           <span class="material-symbols-outlined nav-icon">group</span>
           <span class="nav-label">Users</span>
         </a>
       </li>
-      <li>
+      <li *ngIf="isAdmin">
         <a routerLink="/admin/settings" class="nav-item" routerLinkActive="active">
           <span class="material-symbols-outlined nav-icon">settings</span>
           <span class="nav-label">Settings</span>
         </a>
       </li>
+      <li>
+        <a [routerLink]="authService.portalRoute('profile')" class="nav-item" routerLinkActive="active">
+          <span class="material-symbols-outlined nav-icon">manage_accounts</span>
+          <span class="nav-label">{{ isAdmin ? 'My Profile' : 'Store Profile' }}</span>
+        </a>
+      </li>
     </ul>
   </nav>
 
-  <!-- Bottom Admin Info & Logout -->
+  <!-- Bottom Profile Info & Logout -->
   <div class="sidebar-bottom-profile">
-    <div class="user-info">
-      <img src="cat_beauty.jpg" alt="Admin Avatar" class="avatar-img" onerror="this.src='nike_shoes.png'" />
+    <a [routerLink]="authService.portalRoute('profile')" class="user-info" style="text-decoration: none; cursor: pointer;" title="Edit Profile">
+      <div class="avatar-initials">{{ avatarInitials }}</div>
       <div class="user-text">
-        <span class="user-name">Admin</span>
-        <span class="user-role">Super Admin</span>
+        <span class="user-name">{{ authService.portalDisplayName() }}</span>
+        <span class="user-role">{{ authService.portalRoleLabel() }}</span>
       </div>
-    </div>
-    <button class="btn-logout" (click)="logout()" title="Logout Admin">
+    </a>
+    <button class="btn-logout" (click)="logout()" title="Logout">
       <span class="material-symbols-outlined">logout</span>
     </button>
   </div>

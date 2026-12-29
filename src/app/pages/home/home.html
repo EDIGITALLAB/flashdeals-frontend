@@ -27,14 +27,14 @@
                                 <span class="material-symbols-outlined deal-header-icon">bolt</span>
                             </div>
                             <div>
-                                <div class="d-flex align-items-center gap-2">
-                                    <h2 class="section-title mb-0">Today's Deals</h2>
-                                    <div class="header-timer-pill">
-                                        <span class="ends-in-text">Ends in</span>
-                                        <span class="timer-digits">{{ headerTimerString }}</span>
-                                    </div>
-                                </div>
-                                <p class="section-subtext mb-0">Grab lightning flash deals before stock runs out</p>
+                                <h2 class="section-title mb-0">Today's Deals</h2>
+                                <p class="section-subtext mb-0">
+                                    @if (activeCityName; as cityName) {
+                                        Showing active flash deals in <strong>{{ cityName }}</strong>
+                                    } @else {
+                                        Showing active flash deals across <strong>All Platform Stores</strong>
+                                    }
+                                </p>
                             </div>
                         </div>
 
@@ -51,30 +51,37 @@
 
                     <div class="deals-layout-row">
                         <!-- Product Cards Grid (Left side) -->
+                        @if (isHomeDealsLoading) {
+                            <div style="width: 100%;">
+                                <app-skeleton-loader variant="explore-grid" [rows]="4"></app-skeleton-loader>
+                            </div>
+                        } @else {
                         <div class="deals-cards-grid">
                             @for (deal of filteredDeals; track deal.id) {
-                            <div class="vertical-deal-card amazon-deal-card">
+                            <div class="vertical-deal-card amazon-deal-card" [routerLink]="dealRoute(deal.id, deal.title)" style="cursor: pointer;">
                                 <div class="card-top-row">
                                     <span class="discount-badge-pill">{{ deal.discount }}</span>
-                                    <button class="wishlist-btn" [class.active]="wishlistMap[deal.id]"
+                                    <button class="wishlist-btn" [class.active]="isWishlisted(deal.id)"
                                         (click)="toggleWishlist(deal.id, $event)"
-                                        [title]="wishlistMap[deal.id] ? 'Remove from Wishlist' : 'Add to Wishlist'">
-                                        <span class="material-symbols-outlined">{{ wishlistMap[deal.id] ? 'favorite' :
+                                        [title]="isWishlisted(deal.id) ? 'Remove from Wishlist' : 'Add to Wishlist'">
+                                        <span class="material-symbols-outlined">{{ isWishlisted(deal.id) ? 'favorite' :
                                             'favorite_border' }}</span>
                                     </button>
                                 </div>
-                                <div class="card-image-box" routerLink="/explore">
-                                    <img [src]="deal.image" [alt]="deal.brand" class="product-card-img" />
+                                <div class="card-image-box">
+                                    @if (deal.image) {
+                                        <img [src]="deal.image" [alt]="deal.brand" class="product-card-img" />
+                                    } @else {
+                                        <span style="font-size: 38px; opacity: 0.65;">🛍️</span>
+                                    }
                                 </div>
                                 <div class="card-info-box">
                                     <div class="card-brand-badge">{{ deal.brand }}</div>
                                     <p class="card-product-title" [title]="deal.title">{{ deal.title }}</p>
 
-                                    @if (deal.rating) {
-                                    <div class="card-rating-row">
-                                        <span class="rating-stars">★★★★☆</span>
-                                        <span class="rating-score">{{ deal.rating }}</span>
-                                        <span class="rating-count">({{ deal.ratingCount }})</span>
+                                    @if (deal.storeName) {
+                                    <div style="font-size: 12px; color: #64748b; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        {{ deal.storeName }}@if (deal.storeLocation) { · {{ deal.storeLocation }} }
                                     </div>
                                     }
 
@@ -83,22 +90,57 @@
                                             <span class="current-price">{{ deal.price }}</span>
                                             <span class="original-price"><del>{{ deal.originalPrice }}</del></span>
                                         </div>
-                                        <button class="add-cart-btn" routerLink="/explore"
-                                            (click)="$event.stopPropagation()" title="Add to Cart">
-                                            <span class="material-symbols-outlined">shopping_cart</span>
+                                        <button class="add-cart-btn" [routerLink]="dealRoute(deal.id, deal.title)"
+                                            (click)="$event.stopPropagation()" title="View Deal">
+                                            <span class="material-symbols-outlined">arrow_forward</span>
                                         </button>
                                     </div>
 
-                                    @if (deal.isPrime) {
-                                    <div class="card-prime-tag">
-                                        <span class="material-symbols-outlined prime-bolt">verified</span>
-                                        <span>Verified Deal</span>
+                                    @if (deal.timerText || deal.isPrime) {
+                                    <div class="card-meta-footer">
+                                        @if (deal.timerText) {
+                                        <div
+                                            class="card-deal-timer"
+                                            [class.ending-soon]="deal.isEndingSoon"
+                                            [class.expired]="deal.timerText === 'Expired'"
+                                            [title]="deal.endDateIso ? ('Ends on ' + (deal.endDateIso | date:'dd MMM yyyy, hh:mm a')) : 'Live deal countdown'"
+                                        >
+                                            <span class="material-symbols-outlined card-timer-icon">schedule</span>
+                                            <span>{{ deal.timerText === 'Expired' ? 'Expired' : ('Ends in ' + deal.timerText) }}</span>
+                                        </div>
+                                        }
+                                        @if (deal.isPrime) {
+                                        <div class="card-prime-tag">
+                                            <span class="material-symbols-outlined prime-bolt">verified</span>
+                                            <span>Verified Store</span>
+                                        </div>
+                                        }
                                     </div>
                                     }
                                 </div>
                             </div>
+                            } @empty {
+                            <div style="grid-column: 1 / -1; background: rgba(255,255,255,0.85); border: 1px dashed #cbd5e1; border-radius: 16px; padding: 32px 20px; text-align: center;">
+                                <span class="material-symbols-outlined" style="font-size: 40px; color: #94a3b8;">location_off</span>
+                                <h3 style="margin: 8px 0 4px; font-size: 18px; font-weight: 700; color: #1e293b;">
+                                    {{ activeCityName ? ('No Active Deals in ' + activeCityName) : 'No Active Deals Found' }}
+                                </h3>
+                                <p style="color: #64748b; font-size: 14px; margin-bottom: 14px;">
+                                    @if (activeCityName) {
+                                        No sellers have active offers in {{ activeCityName }} right now. Browse all platform deals or check back soon.
+                                    } @else {
+                                        Check back shortly or browse the Explore page for more deals.
+                                    }
+                                </p>
+                                @if (activeCityName) {
+                                    <button type="button" class="deal-filter-btn active" (click)="showAllCities()">
+                                        View All Deals
+                                    </button>
+                                }
+                            </div>
                             }
                         </div>
+                        }
                     </div>
                 </section>
 
@@ -247,8 +289,10 @@
                                 <span class="material-symbols-outlined text-white">storefront</span>
                             </div>
                             <div>
-                                <h2 class="section-title mb-0">Verified Stores Near You</h2>
-                                <p class="section-subtext mb-0">Visit local partner shops for instant in-store coupons</p>
+                                <h2 class="section-title mb-0">
+                                    {{ activeCityName ? ('Verified Stores in ' + activeCityName) : 'Verified Partner Stores' }}
+                                </h2>
+                                <p class="section-subtext mb-0">Visit trusted partner shops for instant deals and coupons</p>
                             </div>
                         </div>
                         <a routerLink="/stores" class="view-all-deals-link">
@@ -256,12 +300,19 @@
                         </a>
                     </div>
 
+                    @if (isHomeStoresLoading) {
+                        <app-skeleton-loader variant="explore-grid" [rows]="4"></app-skeleton-loader>
+                    } @else {
                     <div class="nearby-stores-grid">
                         @for (store of nearbyStores; track store.id) {
-                        <div class="nearby-store-card" [routerLink]="['/store-details']" [queryParams]="{ id: store.id }">
+                        <div class="nearby-store-card" [routerLink]="['/explore']" [queryParams]="{ storeId: store.id }">
                             <div class="nearby-store-top">
                                 <div class="nearby-store-thumb">
-                                    <img [src]="store.image" [alt]="store.name" class="nearby-store-img" />
+                                    @if (store.image) {
+                                        <img [src]="store.image" [alt]="store.name" class="nearby-store-img" />
+                                    } @else {
+                                        <span class="material-symbols-outlined" style="font-size: 28px; color: #64748b;">storefront</span>
+                                    }
                                 </div>
                                 <div class="nearby-store-head-info">
                                     <div class="nearby-store-title-row">
@@ -271,10 +322,6 @@
                                         }
                                     </div>
                                     <p class="nearby-store-cat">{{ store.category }}</p>
-                                    <div class="nearby-store-rating-row">
-                                        <span class="nearby-rating-pill">{{ store.rating }} ★</span>
-                                        <span class="nearby-reviews-txt">({{ store.reviewsCount }})</span>
-                                    </div>
                                 </div>
                             </div>
 
@@ -283,18 +330,29 @@
                                     <span class="material-symbols-outlined">location_on</span>
                                     {{ store.locality }}
                                 </span>
-                                <span class="nearby-distance-badge">{{ store.distance }}</span>
                             </div>
 
                             <div class="nearby-store-footer">
                                 <span class="nearby-deals-pill">{{ store.activeDealsCount }} Active Deals</span>
                                 <span class="nearby-visit-cta">
-                                    Visit Store <span class="material-symbols-outlined">arrow_forward</span>
+                                    View Deals <span class="material-symbols-outlined">arrow_forward</span>
                                 </span>
                             </div>
                         </div>
+                        } @empty {
+                        <div style="grid-column: 1 / -1; background: rgba(255,255,255,0.85); border: 1px dashed #cbd5e1; border-radius: 16px; padding: 26px 20px; text-align: center;">
+                            <p style="margin: 0 0 10px; font-weight: 600; color: #334155;">
+                                {{ activeCityName ? ('No partner stores found in ' + activeCityName + ' yet.') : 'No partner stores found.' }}
+                            </p>
+                            @if (activeCityName) {
+                                <button type="button" class="deal-filter-btn active" (click)="showAllCities()">
+                                    Browse All Partner Stores
+                                </button>
+                            }
+                        </div>
                         }
                     </div>
+                    }
                 </section>
 
                 <!-- 10. Recently Viewed & Recommended Dual Section -->

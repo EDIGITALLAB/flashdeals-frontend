@@ -12,7 +12,9 @@
   <!-- Content -->
   <div class="notif-content">
 
-    @if (notifications.length === 0) {
+    @if (isLoading) {
+      <app-skeleton-loader variant="notifications" [rows]="6"></app-skeleton-loader>
+    } @else if (notifications.length === 0) {
       <div class="empty-state">
         <span class="material-symbols-outlined empty-icon">notifications_off</span>
         <h3 class="empty-title">No Notifications</h3>
@@ -36,6 +38,15 @@
           </div>
         }
       </div>
+
+      <app-pagination-bar
+        [page]="currentPage"
+        [size]="pageSize"
+        [totalElements]="totalElements"
+        [totalPages]="totalPages"
+        itemLabel="notifications"
+        (pageChange)="onPageChange($event)"
+      ></app-pagination-bar>
     }
 
   </div>

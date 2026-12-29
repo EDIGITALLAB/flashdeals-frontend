@@ -8,12 +8,26 @@
 
     <!-- Main Content Wrapper -->
     <div class="main-wrapper">
-      <main class="main-content" *ngIf="currentStore">
+      @if (isLoading) {
+        <main class="main-content">
+          <app-skeleton-loader variant="explore-grid" [cards]="4" />
+        </main>
+      } @else if (notFoundMessage) {
+        <main class="main-content">
+          <div class="store-empty-card">
+            <span class="material-symbols-outlined">storefront</span>
+            <h2>Storefront Unavailable</h2>
+            <p>{{ notFoundMessage }}</p>
+            <a routerLink="/" class="btn-store-cta btn-dir" style="text-decoration: none;">Browse All Deals</a>
+          </div>
+        </main>
+      } @else if (currentStore) {
+      <main class="main-content">
 
         <!-- Top Store Profile Hero Banner -->
         <div class="store-hero-card">
           <!-- Cover Backdrop Image -->
-          <div class="store-cover-image" [style.backgroundImage]="'url(' + currentStore.coverImage + ')'">
+          <div class="store-cover-image" [style.backgroundImage]="currentStore.coverImage ? 'url(' + currentStore.coverImage + ')' : null">
             <div class="cover-gradient-overlay"></div>
           </div>
 
@@ -38,7 +52,7 @@
                 <span class="rating-badge-star">★ {{ currentStore.rating }}</span>
                 <span class="reviews-count-text">({{ currentStore.reviewsCount }} verified store ratings)</span>
                 <span class="dot-separator">•</span>
-                <span class="active-deals-pill">🏷️ {{ currentStore.deals.length }} Deals Published</span>
+                <span class="active-deals-pill">🏷️ {{ currentStore.deals.length }} {{ currentStore.deals.length === 1 ? 'Deal' : 'Deals' }} Published</span>
               </div>
             </div>
 
@@ -78,10 +92,15 @@
             <!-- TAB 1: STORE DEALS & COUPONS -->
             <div class="tab-panel" *ngIf="activeTab === 'deals'">
               <div class="section-title-row">
-                <h3 class="panel-section-title">Active In-Store Discount Coupons</h3>
-                <span class="panel-section-sub">Show coupon at billing counter upon store redemption</span>
+                <h3 class="panel-section-title">
+                  {{ isOwnSellerStorefront ? 'Your Live Storefront Deals' : 'Active Store Deals & Coupons' }}
+                </h3>
+                <span class="panel-section-sub">
+                  {{ currentStore.deals.length }} active {{ currentStore.deals.length === 1 ? 'deal' : 'deals' }} visible to customers
+                </span>
               </div>
 
+              @if (currentStore.deals.length > 0) {
               <div class="store-deals-grid">
                 @for (deal of currentStore.deals; track deal.id) {
                 <div class="store-deal-card">
@@ -94,16 +113,23 @@
                     <span class="deal-category-tag">{{ deal.category }}</span>
                     <h4 class="deal-title">{{ deal.title }}</h4>
 
+                    <div class="store-deal-price-row">
+                      <span class="store-deal-price">₹{{ deal.discountPrice | number }}</span>
+                      @if (deal.originalPrice > deal.discountPrice) {
+                        <span class="store-deal-mrp">₹{{ deal.originalPrice | number }}</span>
+                      }
+                    </div>
+
                     <div class="deal-timer-bar">
                       <span class="material-symbols-outlined timer-icon">schedule</span>
-                      <span class="timer-text">Expires: {{ deal.expiresIn }}</span>
+                      <span class="timer-text">{{ deal.expiresIn === 'No Expiry (Ongoing)' ? deal.expiresIn : ('Expires: ' + deal.expiresIn) }}</span>
                     </div>
 
                     <div class="deal-actions-row">
                       <button class="btn-claim-deal-coupon" (click)="claimCoupon(deal)">
                         🎟️ Claim Store Coupon
                       </button>
-                      <button class="btn-view-deal" [routerLink]="['/deal-details']" [queryParams]="{ id: deal.id }">
+                      <button class="btn-view-deal" [routerLink]="dealRoute(deal.id, deal.title)">
                         Details →
                       </button>
                     </div>
@@ -111,6 +137,22 @@
                 </div>
                 }
               </div>
+              } @else {
+                <div class="store-empty-card">
+                  <span class="material-symbols-outlined">inventory_2</span>
+                  <h3>No Active Deals Yet</h3>
+                  <p>
+                    {{ isOwnSellerStorefront
+                      ? 'Publish an active deal from your Seller Dashboard and it will appear right here on your storefront.'
+                      : 'This store currently has no active deals. Check back soon!' }}
+                  </p>
+                  @if (isOwnSellerStorefront) {
+                    <a [routerLink]="authService.portalRoute('add-deal')" class="btn-store-cta btn-dir" style="text-decoration: none;">
+                      + Add New Deal
+                    </a>
+                  }
+                </div>
+              }
             </div>
 
             <!-- TAB 2: ABOUT STORE & AMENITIES -->
@@ -211,8 +253,7 @@
                   <span class="material-symbols-outlined c-icon">location_on</span>
                   <div>
                     <strong>Full Shop Address</strong>
-                    <p>{{ currentStore.address }}, {{ currentStore.locality }}, {{ currentStore.city }} - {{
-                      currentStore.pincode }}</p>
+                    <p>{{ currentStore.address }}{{ currentStore.pincode ? ' - ' + currentStore.pincode : '' }}</p>
                   </div>
                 </div>
 
@@ -248,6 +289,7 @@
         </div>
 
       </main>
+      }
     </div>
   </div>
 

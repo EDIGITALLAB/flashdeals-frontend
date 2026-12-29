@@ -1,14 +1,14 @@
 @if (view === 'pills') {
   <!-- Pills/Tabs -->
   <div class="explore-pills">
-    <button class="pill-btn">All</button>
-    <button class="pill-btn active">High Discount</button>
-    <button class="pill-btn">Brands</button>
-    <button class="pill-btn">Interests</button>
-    
+    <button type="button" class="pill-btn" [class.active]="activeTab === 'all'" (click)="selectTab('all')">All</button>
+    <button type="button" class="pill-btn" [class.active]="activeTab === 'high_discount'" (click)="selectTab('high_discount')" title="Deals with 25%+ discount">High Discount</button>
+    <button type="button" class="pill-btn" [class.active]="activeTab === 'verified'" (click)="selectTab('verified')" title="Filter deals from verified brands">Verified Brands</button>
+    <button type="button" class="pill-btn" [class.active]="activeTab === 'popular'" (click)="selectTab('popular')" title="Popular & trending deals">Popular</button>
+
     <!-- Price Dropdown Container -->
     <div class="price-picker-container">
-      <button class="pill-btn select-dropdown" [class.active]="selectedPriceFilterLabel !== 'All'" (click)="togglePriceDropdown()">
+      <button type="button" class="pill-btn select-dropdown" [class.active]="selectedPriceFilterLabel !== 'All'" (click)="togglePriceDropdown()">
         <span>{{ selectedPriceFilterLabel === 'All' ? 'Price' : 'Price: ' + selectedPriceFilterLabel }}</span>
         <span class="material-symbols-outlined scale-down" [class.rotated]="showPriceDropdown">keyboard_arrow_down</span>
       </button>
@@ -28,7 +28,7 @@
 
     <!-- Sort By Dropdown Container -->
     <div class="price-picker-container">
-      <button class="pill-btn select-dropdown" [class.active]="selectedSortLabel !== 'Sort By'" (click)="toggleSortDropdown()">
+      <button type="button" class="pill-btn select-dropdown" [class.active]="selectedSortLabel !== 'Sort By'" (click)="toggleSortDropdown()">
         <span>{{ selectedSortLabel }}</span>
         <span class="material-symbols-outlined scale-down" [class.rotated]="showSortDropdown">keyboard_arrow_down</span>
       </button>
@@ -49,12 +49,12 @@
 } @else if (view === 'header') {
   <!-- Results Header -->
   <div class="results-header">
-    <span class="results-count">345 Results for "shoes"</span>
+    <span class="results-count">{{ resultsHeaderText }}</span>
     <div class="view-toggle-buttons">
-      <button class="toggle-btn" [class.active]="viewMode === 'grid'" (click)="setViewMode('grid')">
+      <button type="button" class="toggle-btn" [class.active]="viewMode === 'grid'" (click)="setViewMode('grid')">
         <span class="material-symbols-outlined">grid_view</span>
       </button>
-      <button class="toggle-btn" [class.active]="viewMode === 'list'" (click)="setViewMode('list')">
+      <button type="button" class="toggle-btn" [class.active]="viewMode === 'list'" (click)="setViewMode('list')">
         <span class="material-symbols-outlined">menu</span>
       </button>
     </div>

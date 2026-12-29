@@ -35,17 +35,50 @@
         <p class="form-subtitle">Sign in to your account to manage platform or access deals</p>
       </div>
 
-      <div class="alert alert-danger" *ngIf="errorMessage">
-        {{errorMessage}}
+      <!-- Seller Pending Approval Notice -->
+      <div *ngIf="sellerPendingStatus" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 16px; margin-bottom: 18px;">
+        <div style="font-weight: 700; color: #b45309; font-size: 14.5px; margin-bottom: 6px;">
+          ⏳ Store Approval Pending
+        </div>
+        <p style="margin: 0; font-size: 13.5px; color: #78350f; line-height: 1.5;">
+          Your seller account is currently under Admin review (Estimated time: 24–48 hours). You will be able to access your Partner Dashboard once approved.
+        </p>
       </div>
 
-      <form (ngSubmit)="onSubmit()" class="login-form">
+      <!-- Seller Rejected Notice with Reason & Re-upload Button -->
+      <div *ngIf="sellerRejectedReason" style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 16px; margin-bottom: 18px;">
+        <div style="font-weight: 700; color: #b91c1c; font-size: 14.5px; margin-bottom: 6px;">
+          ❌ Store Application Rejected <span *ngIf="sellerRejectedStoreName">({{sellerRejectedStoreName}})</span>
+        </div>
+        <p style="margin: 0 0 12px; font-size: 13.5px; color: #7f1d1d; line-height: 1.5;">
+          <strong>Reason:</strong> {{sellerRejectedReason}}
+        </p>
+        <button type="button" class="btn btn-primary btn-block" (click)="goToSellerResubmit()">
+          🔄 Update Details & Re-upload Documents →
+        </button>
+      </div>
+
+      <!-- Account Suspended / Locked / Deactivated Notice -->
+      <div *ngIf="accountBlockedStatus" style="background: #fff7ed; border: 1px solid #fdba74; border-radius: 12px; padding: 16px; margin-bottom: 18px;">
+        <div style="font-weight: 700; color: #c2410c; font-size: 14.5px; margin-bottom: 6px;">
+          🚫 Account {{ accountBlockedStatus }}
+        </div>
+        <p style="margin: 0 0 8px; font-size: 13.5px; color: #7c2d12; line-height: 1.5;">
+          <strong>Reason:</strong> {{ accountBlockedReason }}
+        </p>
+        <p style="margin: 0; font-size: 12.5px; color: #9a3412; line-height: 1.45;">
+          Please contact FlashDeals Partner Support to resolve this issue and restore your account access.
+        </p>
+      </div>
+
+      <!-- Existing Email & Password Form -->
+      <form (ngSubmit)="onSubmit()" class="login-form" *ngIf="!showOtpChallenge && !showWhatsappLogin && !showForgotPassword">
         <div class="form-group">
-          <label class="form-label">Email Address</label>
+          <label class="form-label">Email or Mobile Number</label>
           <input
-            type="email"
+            type="text"
             class="form-control"
-            placeholder="e.g. admin@flashdeals.com or user@email.com"
+            placeholder="e.g. admin@flashdeals.com or 9876543210"
             [(ngModel)]="email"
             name="email"
             required
@@ -81,7 +114,7 @@
             Remember me
           </label>
 
-          <a href="#" class="forgot-link">Forgot password?</a>
+          <a href="#" class="forgot-link" (click)="openForgotPassword($event)">Forgot password?</a>
         </div>
 
         <button type="submit" class="btn btn-primary btn-block" [disabled]="isLoading">
@@ -93,7 +126,12 @@
           <span>or</span>
         </div>
 
-        <button type="button" class="btn btn-google btn-block" (click)="onSubmit()">
+        <button type="button" class="btn btn-whatsapp btn-block" (click)="openWhatsappLogin()">
+          <span class="wa-icon">💬</span>
+          Login with WhatsApp
+        </button>
+
+        <button type="button" class="btn btn-google btn-block" (click)="onSubmit()" style="margin-top: 12px;">
           <svg class="google-icon" viewBox="0 0 24 24" width="18" height="18">
             <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
             <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
@@ -104,8 +142,278 @@
         </button>
       </form>
 
+      <!-- Unified Step 2 WhatsApp OTP Verification (Customer, Seller & Admin) -->
+      <form (ngSubmit)="onVerifyLoginOtp()" class="login-form" *ngIf="showOtpChallenge && !showWhatsappLogin && !showForgotPassword">
+        <div class="whatsapp-box-header">
+          <span class="wa-badge">
+            🔐 {{ challengeRole === 'ADMIN' ? 'Admin' : challengeRole === 'SELLER' ? 'Seller' : 'Account' }} WhatsApp OTP Verification
+          </span>
+          <p class="wa-hint">
+            Enter the 6-digit OTP sent to your registered WhatsApp number (<strong>{{ challengeMobileHint }}</strong>).
+          </p>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">6-Digit WhatsApp OTP</label>
+          <input
+            type="text"
+            inputmode="numeric"
+            class="form-control"
+            placeholder="Enter 6-digit OTP"
+            maxlength="6"
+            [(ngModel)]="challengeOtp"
+            name="challengeOtp"
+            required
+            autofocus
+          />
+          <div class="otp-meta-row">
+            <span class="otp-timer-text">
+              @if (resendCooldownSeconds > 0) {
+                Resend OTP in <strong>{{ formattedResendTimer }}</strong>
+              } @else {
+                Didn't receive the OTP?
+              }
+            </span>
+            <button
+              type="button"
+              class="btn-resend-inline"
+              (click)="onResendLoginOtp()"
+              [disabled]="resendCooldownSeconds > 0 || isLoading"
+            >
+              Resend OTP
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" [disabled]="isLoading">
+          <span *ngIf="!isLoading">Verify OTP &amp; Sign In</span>
+          <span *ngIf="isLoading">Verifying...</span>
+        </button>
+
+        <button type="button" class="btn btn-google btn-block" style="margin-top: 10px;" (click)="backToPasswordLogin()">
+          ← Back to Password Login
+        </button>
+      </form>
+
+      <!-- Extra Section: Login with WhatsApp OTP -->
+      <div class="whatsapp-login-panel" *ngIf="showWhatsappLogin">
+        <div class="whatsapp-box-header">
+          <span class="wa-badge">💬 WhatsApp OTP Login</span>
+          <p class="wa-hint">Enter your WhatsApp mobile number to receive a 6-digit login OTP.</p>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">WhatsApp Mobile Number</label>
+          <input
+            type="tel"
+            class="form-control"
+            placeholder="e.g. 9876543210 or +919876543210"
+            [(ngModel)]="whatsappMobile"
+            name="whatsappMobile"
+            [disabled]="whatsappOtpSent"
+          />
+        </div>
+
+        <button
+          *ngIf="!whatsappOtpSent"
+          type="button"
+          class="btn btn-whatsapp btn-block"
+          (click)="onSendWhatsappOtp()"
+          [disabled]="isLoading"
+        >
+          <span *ngIf="!isLoading">Send WhatsApp OTP</span>
+          <span *ngIf="isLoading">Sending OTP...</span>
+        </button>
+
+        <div *ngIf="whatsappOtpSent && !isNewWhatsappUser">
+          <div class="form-group">
+            <label class="form-label">Enter 6-Digit OTP (sent to {{whatsappMobileHint}})</label>
+            <input
+              type="text"
+              inputmode="numeric"
+              class="form-control"
+              placeholder="Enter 6-digit OTP"
+              maxlength="6"
+              [(ngModel)]="whatsappOtp"
+              name="whatsappOtp"
+            />
+            <div class="otp-meta-row">
+              <span class="otp-timer-text">
+                @if (resendCooldownSeconds > 0) {
+                  Resend OTP in <strong>{{ formattedResendTimer }}</strong>
+                } @else {
+                  Didn't receive the OTP?
+                }
+              </span>
+              <button
+                type="button"
+                class="btn-resend-inline"
+                (click)="onResendDirectWhatsappOtp()"
+                [disabled]="resendCooldownSeconds > 0 || isLoading"
+              >
+                Resend OTP
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-whatsapp btn-block"
+            (click)="onVerifyWhatsappOtp()"
+            [disabled]="isLoading"
+          >
+            <span *ngIf="!isLoading">Verify & Login</span>
+            <span *ngIf="isLoading">Verifying...</span>
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-google btn-block"
+            style="margin-top: 10px;"
+            (click)="whatsappOtpSent = false; whatsappOtp = ''; isNewWhatsappUser = false"
+          >
+            Change Mobile Number
+          </button>
+        </div>
+
+        <!-- New User Detected Message -->
+        <div *ngIf="isNewWhatsappUser" style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 14px; margin-top: 12px;">
+          <p style="margin: 0 0 8px; color: #9a3412; font-weight: 700; font-size: 14px;">
+            ⚠️ New User Detected
+          </p>
+          <p style="margin: 0 0 12px; color: #7c2d12; font-size: 13px; line-height: 1.5;">
+            This WhatsApp number (<strong>{{whatsappMobile}}</strong>) is not registered yet. Please register your account before signing in.
+          </p>
+          <button type="button" class="btn btn-primary btn-block" (click)="goToRegister()">
+            Register Now →
+          </button>
+        </div>
+
+        <button type="button" class="btn btn-google btn-block" style="margin-top: 12px;" (click)="closeWhatsappLogin()">
+          ← Back to Email Login
+        </button>
+      </div>
+
+      <!-- Forgot Password Panel (via WhatsApp OTP) -->
+      <div class="whatsapp-login-panel" *ngIf="showForgotPassword">
+        <div class="whatsapp-box-header">
+          <span class="wa-badge" style="background: #fff0f3; color: #ff3f6c;">🔑 Reset Password</span>
+          <p class="wa-hint">Enter your registered Email or Mobile Number to receive a reset OTP on WhatsApp.</p>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Registered Email or Mobile Number</label>
+          <input
+            type="text"
+            class="form-control"
+            placeholder="e.g. user@email.com or 9876543210"
+            [(ngModel)]="forgotIdentifier"
+            name="forgotIdentifier"
+            [disabled]="forgotOtpSent"
+          />
+        </div>
+
+        <button
+          *ngIf="!forgotOtpSent"
+          type="button"
+          class="btn btn-primary btn-block"
+          (click)="onSendForgotPasswordOtp()"
+          [disabled]="isLoading"
+        >
+          <span *ngIf="!isLoading">Send Reset OTP on WhatsApp</span>
+          <span *ngIf="isLoading">Sending OTP...</span>
+        </button>
+
+        <div *ngIf="forgotOtpSent">
+          <div class="form-group">
+            <label class="form-label">6-Digit OTP (sent to {{forgotMobileHint}})</label>
+            <input
+              type="text"
+              inputmode="numeric"
+              class="form-control"
+              placeholder="Enter 6-digit OTP"
+              maxlength="6"
+              [(ngModel)]="forgotOtp"
+              name="forgotOtp"
+            />
+            <div class="otp-meta-row">
+              <span class="otp-timer-text">
+                @if (resendCooldownSeconds > 0) {
+                  Resend OTP in <strong>{{ formattedResendTimer }}</strong>
+                } @else {
+                  Didn't receive the OTP?
+                }
+              </span>
+              <button
+                type="button"
+                class="btn-resend-inline"
+                (click)="onResendForgotOtp()"
+                [disabled]="resendCooldownSeconds > 0 || isLoading"
+              >
+                Resend OTP
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">New Password</label>
+            <div class="password-input-wrapper">
+              <input
+                [type]="showForgotPwd ? 'text' : 'password'"
+                class="form-control"
+                placeholder="Min. 6 characters"
+                [(ngModel)]="forgotNewPassword"
+                name="forgotNewPassword"
+              />
+              <button
+                type="button"
+                class="toggle-pwd-btn"
+                (click)="showForgotPwd = !showForgotPwd"
+                title="Toggle password view"
+              >
+                {{showForgotPwd ? '👁️' : '🔒'}}
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Confirm New Password</label>
+            <input
+              [type]="showForgotPwd ? 'text' : 'password'"
+              class="form-control"
+              placeholder="Re-enter new password"
+              [(ngModel)]="forgotConfirmPassword"
+              name="forgotConfirmPassword"
+            />
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-primary btn-block"
+            (click)="onResetPassword()"
+            [disabled]="isLoading"
+          >
+            <span *ngIf="!isLoading">Reset Password</span>
+            <span *ngIf="isLoading">Updating Password...</span>
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-google btn-block"
+            style="margin-top: 10px;"
+            (click)="forgotOtpSent = false; forgotOtp = ''"
+          >
+            Resend OTP / Change Account
+          </button>
+        </div>
+
+        <button type="button" class="btn btn-google btn-block" style="margin-top: 12px;" (click)="closeForgotPassword()">
+          ← Back to Sign In
+        </button>
+      </div>
+
       <div class="register-prompt">
-        <p>Don't have an account? <a routerLink="/admin/register" class="register-link">Register Here</a></p>
+        <p>Don't have an account? <a routerLink="/register" class="register-link">Register Here</a></p>
       </div>
 
       <div class="login-footer">

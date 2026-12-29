@@ -1,0 +1,355 @@
+.state-picker-container {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.state-picker-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--card-bg, #ffffff);
+  border: 1.5px solid #e2e8f0;
+  color: var(--text-primary, #1e293b);
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.state-picker-trigger:hover {
+  border-color: var(--primary-color, #ff3f6c);
+  color: var(--primary-color, #ff3f6c);
+}
+
+.state-picker-trigger.active-state {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: #f0fdf4;
+  color: #0f766e;
+}
+
+.state-picker-container.compact-mode .state-picker-trigger {
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.loc-icon {
+  font-size: 18px;
+  color: #10b981;
+}
+
+.location-name {
+  max-width: 135px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dropdown-icon {
+  font-size: 18px;
+  color: var(--text-secondary, #64748b);
+  transition: transform 0.2s ease;
+}
+
+.dropdown-icon.rotated {
+  transform: rotate(180deg);
+}
+
+/* Solid opaque high-contrast dropdown menu so underlying images/text never bleed through */
+.state-dropdown-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 295px;
+  background-color: #ffffff;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 12px;
+  z-index: 1250;
+  box-shadow:
+    0 20px 44px -8px rgba(15, 23, 42, 0.22),
+    0 8px 18px -4px rgba(15, 23, 42, 0.10);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+:host-context([data-theme='dark']) .state-picker-trigger {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+:host-context([data-theme='dark']) .state-picker-trigger.active-state {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+:host-context([data-theme='dark']) .state-dropdown-panel {
+  background-color: #0f172a;
+  color: #f8fafc;
+  border-color: #334155;
+  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.55);
+}
+
+.state-dropdown-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.state-header-title-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.state-header-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: inherit;
+}
+
+.state-header-sub {
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+:host-context([data-theme='dark']) .state-header-sub {
+  color: #94a3b8;
+}
+
+.detect-location-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #10b981;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.detect-location-btn:hover:not(:disabled) {
+  background: #d1fae5;
+}
+
+.detect-location-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.detect-location-btn .material-symbols-outlined {
+  font-size: 16px;
+}
+
+:host-context([data-theme='dark']) .detect-location-btn {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.detection-status-note {
+  font-size: 11.5px;
+  color: #0f766e;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+:host-context([data-theme='dark']) .detection-status-note {
+  background: rgba(20, 184, 166, 0.12);
+  border-color: rgba(20, 184, 166, 0.3);
+  color: #5eead4;
+}
+
+.state-search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+
+:host-context([data-theme='dark']) .state-search-box {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+.state-search-box .material-symbols-outlined {
+  font-size: 17px;
+  color: #64748b;
+}
+
+.state-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 12.5px;
+  color: inherit;
+}
+
+.state-search-clear {
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.state-search-clear .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.state-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.state-option-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.state-option-item:hover {
+  background: #f1f5f9;
+  color: var(--primary-color, #ff3f6c);
+}
+
+.state-option-item.active {
+  background: #ecfdf5;
+  color: #047857;
+  font-weight: 700;
+}
+
+:host-context([data-theme='dark']) .state-option-item:hover {
+  background: #1e293b;
+}
+
+:host-context([data-theme='dark']) .state-option-item.active {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+.all-states-option {
+  border-bottom: 1px solid #e2e8f0;
+  border-radius: 9px;
+  margin-bottom: 3px;
+}
+
+:host-context([data-theme='dark']) .all-states-option {
+  border-bottom-color: #334155;
+}
+
+.check-icon {
+  font-size: 16px;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.state-option-item.active .check-icon {
+  color: #10b981;
+}
+
+.item-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.state-badge-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.state-badge-pill.live {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.state-badge-pill.stores {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.state-badge-pill.nationwide {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+:host-context([data-theme='dark']) .state-badge-pill.nationwide {
+  background: #334155;
+  color: #cbd5e1;
+}
+
+.state-empty-msg {
+  padding: 16px 8px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.city-footer-note {
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+:host-context([data-theme='dark']) .city-footer-note {
+  border-top-color: #334155;
+  color: #94a3b8;
+}
+
+@media (max-width: 768px) {
+  .location-name {
+    max-width: 90px;
+  }
+
+  .state-dropdown-panel {
+    width: 270px;
+    right: -40px;
+  }
+}

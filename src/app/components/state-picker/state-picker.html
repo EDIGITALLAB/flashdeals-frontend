@@ -1,0 +1,68 @@
+<div class="state-picker-container" [class.compact-mode]="compact">
+  <button
+    type="button"
+    class="state-picker-trigger active-state"
+    (click)="toggleDropdown($event)"
+    [title]="'Location: ' + locationService.selectedCity()"
+  >
+    <span class="material-symbols-outlined loc-icon">
+      {{ locationService.isDetecting() ? 'my_location' : 'location_on' }}
+    </span>
+    <span class="location-name">
+      @if (locationService.isDetecting()) {
+        Detecting...
+      } @else {
+        {{ locationService.selectedCity() }}
+      }
+    </span>
+    <span class="material-symbols-outlined dropdown-icon" [class.rotated]="showDropdown()">
+      keyboard_arrow_down
+    </span>
+  </button>
+
+  @if (showDropdown()) {
+    <div class="state-dropdown-panel" (click)="$event.stopPropagation()">
+      <div class="state-dropdown-header">
+        <div class="state-header-title-row">
+          <span class="state-header-title">Select City</span>
+          <span class="state-header-sub">Currently live in {{ locationService.defaultCity }}</span>
+        </div>
+        <button
+          type="button"
+          class="detect-location-btn"
+          [disabled]="locationService.isDetecting()"
+          (click)="detectLocation($event)"
+        >
+          <span class="material-symbols-outlined">my_location</span>
+          <span>{{ locationService.isDetecting() ? 'Detecting Location...' : 'Detect My Location' }}</span>
+        </button>
+        @if (locationService.detectionStatus()) {
+          <div class="detection-status-note">{{ locationService.detectionStatus() }}</div>
+        }
+      </div>
+
+      <div class="state-options-list">
+        @for (opt of cityOptions(); track opt.name) {
+          <button
+            type="button"
+            class="state-option-item"
+            [class.active]="locationService.selectedCity() === opt.name"
+            (click)="selectCity(opt.name, $event)"
+          >
+            <span class="material-symbols-outlined check-icon">
+              {{ locationService.selectedCity() === opt.name ? 'check_circle' : 'location_on' }}
+            </span>
+            <span class="item-text">{{ opt.name }}</span>
+            @if (opt.activeDealCount > 0) {
+              <span class="state-badge-pill live">{{ opt.activeDealCount }} {{ opt.activeDealCount === 1 ? 'offer' : 'offers' }}</span>
+            } @else if (opt.storeCount > 0) {
+              <span class="state-badge-pill stores">{{ opt.storeCount }} {{ opt.storeCount === 1 ? 'store' : 'stores' }}</span>
+            }
+          </button>
+        }
+      </div>
+
+      <div class="city-footer-note">More cities coming soon</div>
+    </div>
+  }
+</div>

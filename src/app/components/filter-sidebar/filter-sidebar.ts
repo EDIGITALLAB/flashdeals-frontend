@@ -1,6 +1,19 @@
 import { Component, Input, Output, EventEmitter, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
+export interface SidebarCategoryOption {
+  categoryId: number;
+  name: string;
+  count: number;
+}
+
+export interface SidebarBrandOption {
+  brandId: number;
+  name: string;
+  count: number;
+  verified?: boolean;
+}
+
 @Component({
   selector: 'app-filter-sidebar',
   imports: [CommonModule],
@@ -28,106 +41,100 @@ export class FilterSidebar implements OnDestroy {
     return this._isOpen;
   }
 
+  @Input() categories: SidebarCategoryOption[] = [];
+  @Input() brands: SidebarBrandOption[] = [];
+  @Input() selectedCategoryIds: number[] = [];
+  @Input() selectedBrandIds: number[] = [];
+  @Input() minDiscount: number = 0;
+  @Input() maxPriceBound: number = 10000;
+  @Input() selectedMaxPrice: number | null = null;
+  @Input() verifiedBrandOnly: boolean = false;
+
   @Output() close = new EventEmitter<void>();
+  @Output() categoryIdsChange = new EventEmitter<number[]>();
+  @Output() brandIdsChange = new EventEmitter<number[]>();
+  @Output() minDiscountChange = new EventEmitter<number>();
+  @Output() maxPriceChange = new EventEmitter<number | null>();
+  @Output() verifiedBrandOnlyChange = new EventEmitter<boolean>();
+  @Output() clearAllFilters = new EventEmitter<void>();
 
-  // Categories state
-  selectedCategories: { [key: string]: boolean } = {
-    all: true,
-    men: false,
-    women: false,
-    kids: false
-  };
-
-  // Brands list & search state
   brandSearchQuery = '';
   showMoreBrands = false;
-  allBrands = [
-    { name: 'Nike', count: 120 },
-    { name: 'Adidas', count: 98 },
-    { name: 'Puma', count: 76 },
-    { name: 'Reebok', count: 45 },
-    { name: 'Skechers', count: 34 },
-    { name: 'Under Armour', count: 28 },
-    { name: 'ASICS', count: 22 },
-    { name: 'Converse', count: 19 },
-    { name: 'New Balance', count: 15 }
-  ];
-  selectedBrands: { [key: string]: boolean } = {};
 
-  // Sliders state
-  selectedDiscount = 80;
-  selectedPrice = 5000;
-
-  // Ratings state
-  ratingFourAndAbove = false;
-
-  get filteredBrands() {
+  get filteredBrands(): SidebarBrandOption[] {
     const query = this.brandSearchQuery.toLowerCase().trim();
     if (!query) {
-      return this.showMoreBrands ? this.allBrands : this.allBrands.slice(0, 5);
+      return this.showMoreBrands ? this.brands : this.brands.slice(0, 6);
     }
-    return this.allBrands.filter(b => b.name.toLowerCase().includes(query));
+    return this.brands.filter((b) => b.name.toLowerCase().includes(query));
+  }
+
+  get effectiveSliderPrice(): number {
+    if (this.selectedMaxPrice === null || this.selectedMaxPrice >= this.maxPriceBound) {
+      return this.maxPriceBound;
+    }
+    return Math.max(0, this.selectedMaxPrice);
   }
 
   get discountPercent(): number {
-    return ((this.selectedDiscount - 10) / 90) * 100;
+    return Math.min(100, Math.max(0, (this.minDiscount / 80) * 100));
   }
 
   get pricePercent(): number {
-    return ((this.selectedPrice - 500) / 4500) * 100;
+    if (this.maxPriceBound <= 0) return 100;
+    return Math.min(100, Math.max(0, (this.effectiveSliderPrice / this.maxPriceBound) * 100));
   }
 
-  onCategoryChange(cat: string, event: any) {
-    const checked = event.target.checked;
-    if (cat === 'all') {
-      this.selectedCategories = { all: checked, men: false, women: false, kids: false };
-    } else {
-      this.selectedCategories[cat] = checked;
-      if (checked) {
-        this.selectedCategories['all'] = false;
-      } else {
-        const hasAny = this.selectedCategories['men'] || this.selectedCategories['women'] || this.selectedCategories['kids'];
-        if (!hasAny) {
-          this.selectedCategories['all'] = true;
-        }
-      }
-    }
+  isCategorySelected(categoryId: number): boolean {
+    return this.selectedCategoryIds.includes(categoryId);
   }
 
-  onBrandSearch(event: any) {
-    this.brandSearchQuery = event.target.value;
+  isBrandSelected(brandId: number): boolean {
+    return this.selectedBrandIds.includes(brandId);
   }
 
-  onBrandChange(brandName: string, event: any) {
-    this.selectedBrands[brandName] = event.target.checked;
+  onAllCategoriesClick() {
+    this.categoryIdsChange.emit([]);
   }
 
-  onDiscountInput(event: any) {
-    this.selectedDiscount = +event.target.value;
+  onCategoryChange(categoryId: number, event: Event) {
+    const checked = (event.target as HTMLInputElement).checked;
+    const next = checked
+      ? Array.from(new Set([...this.selectedCategoryIds, categoryId]))
+      : this.selectedCategoryIds.filter((id) => id !== categoryId);
+    this.categoryIdsChange.emit(next);
   }
 
-  onPriceInput(event: any) {
-    this.selectedPrice = +event.target.value;
+  onBrandSearch(event: Event) {
+    this.brandSearchQuery = (event.target as HTMLInputElement).value;
   }
 
-  onRatingChange(event: any) {
-    this.ratingFourAndAbove = event.target.checked;
+  onBrandChange(brandId: number, event: Event) {
+    const checked = (event.target as HTMLInputElement).checked;
+    const next = checked
+      ? Array.from(new Set([...this.selectedBrandIds, brandId]))
+      : this.selectedBrandIds.filter((id) => id !== brandId);
+    this.brandIdsChange.emit(next);
+  }
+
+  onDiscountInput(event: Event) {
+    const val = Number((event.target as HTMLInputElement).value);
+    this.minDiscountChange.emit(val);
+  }
+
+  onPriceInput(event: Event) {
+    const val = Number((event.target as HTMLInputElement).value);
+    this.maxPriceChange.emit(val >= this.maxPriceBound ? null : val);
+  }
+
+  onVerifiedBrandChange(event: Event) {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.verifiedBrandOnlyChange.emit(checked);
   }
 
   clearAll() {
-    // Reset Categories
-    this.selectedCategories = { all: true, men: false, women: false, kids: false };
-
-    // Reset Brands
-    this.selectedBrands = {};
     this.brandSearchQuery = '';
-
-    // Reset Sliders
-    this.selectedDiscount = 80;
-    this.selectedPrice = 5000;
-
-    // Reset Ratings
-    this.ratingFourAndAbove = false;
+    this.clearAllFilters.emit();
   }
 
   onClose() {

@@ -1,9 +1,13 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
 import { Navbar } from '../../components/navbar/navbar';
 import { MainSidebar } from '../../components/main-sidebar/main-sidebar';
+import { SkeletonLoaderComponent } from '../../components/skeleton-loader/skeleton-loader';
+import { LocationService } from '../../services/location.service';
+import { BackendDeal, BackendStore, DealService } from '../../services/deal.service';
 
 export interface StoreItem {
   id: number;
@@ -25,146 +29,141 @@ export interface StoreItem {
 @Component({
   selector: 'app-stores',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, Navbar, MainSidebar],
+  imports: [CommonModule, FormsModule, RouterLink, Navbar, MainSidebar, SkeletonLoaderComponent],
   templateUrl: './stores.html',
   styleUrl: './stores.css'
 })
 export class Stores implements OnInit {
+  readonly locationService = inject(LocationService);
+  private dealService = inject(DealService);
+  private cdr = inject(ChangeDetectorRef);
+
   searchQuery: string = '';
   selectedCategory: string = 'All';
   selectedSort: string = 'popular';
+  isLoading: boolean = true;
 
-  categories: string[] = [
-    'All',
-    'Fashion & Apparel',
-    'Electronics & Audio',
-    'Groceries & Household',
-    'Restaurants & Cafes',
-    'Salon, Spa & Beauty',
-    'Footwear & Accessories'
-  ];
+  categories: string[] = ['All'];
+  allStores: StoreItem[] = [];
+  cityFilterEnabled = true;
+  private lastAppliedCity: string | null | undefined = undefined;
+  private lastSelectionVersion = 0;
+  private initialized = false;
 
-  allStores: StoreItem[] = [
-    {
-      id: 1,
-      name: 'Adidas Performance Hub',
-      category: 'Footwear & Accessories',
-      rating: 4.9,
-      reviewsCount: 184,
-      distance: '1.2 km away',
-      locality: 'Koramangala, Bengaluru',
-      address: 'Plot 15, 80 Feet Road, 4th Block, Koramangala',
-      phone: '+91 98765 43210',
-      openTimings: '10:00 AM - 09:30 PM',
-      activeDealsCount: 14,
-      featuredOffer: 'Flat 50% OFF In-Store Deals',
-      image: 'adidas_shoe.png',
-      verified: true
-    },
-    {
-      id: 2,
-      name: 'boAt Experience Centre',
-      category: 'Electronics & Audio',
-      rating: 4.8,
-      reviewsCount: 312,
-      distance: '2.5 km away',
-      locality: 'Indiranagar, Bengaluru',
-      address: '100 Feet Road, Opposite Metro Station, Indiranagar',
-      phone: '+91 98765 11223',
-      openTimings: '10:30 AM - 09:00 PM',
-      activeDealsCount: 22,
-      featuredOffer: 'Up to 70% OFF Flash Coupon',
-      image: 'boat_headphones.png',
-      verified: true
-    },
-    {
-      id: 3,
-      name: 'Royal Fashion Superstore',
-      category: 'Fashion & Apparel',
-      rating: 4.7,
-      reviewsCount: 96,
-      distance: '0.8 km away',
-      locality: 'MG Road, Bengaluru',
-      address: 'Shop No 42, Commercial Plaza, MG Road',
-      phone: '+91 98765 99887',
-      openTimings: '11:00 AM - 10:00 PM',
-      activeDealsCount: 18,
-      featuredOffer: 'Buy 1 Get 1 Free on Wearables',
-      image: 'myntra_fashion.jpg',
-      verified: true
-    },
-    {
-      id: 4,
-      name: 'City Supermarket Hub',
-      category: 'Groceries & Household',
-      rating: 4.9,
-      reviewsCount: 420,
-      distance: '1.5 km away',
-      locality: 'HSR Layout, Bengaluru',
-      address: 'Sector 3, 27th Main Road, HSR Layout',
-      phone: '+91 98765 77665',
-      openTimings: '08:00 AM - 10:30 PM',
-      activeDealsCount: 35,
-      featuredOffer: 'Flat ₹300 OFF Coupon',
-      image: 'swiggy_meal.jpg',
-      verified: true
-    },
-    {
-      id: 5,
-      name: 'Nike Flagship Store',
-      category: 'Footwear & Accessories',
-      rating: 4.9,
-      reviewsCount: 250,
-      distance: '3.1 km away',
-      locality: 'Brigade Road, Bengaluru',
-      address: 'No. 88, Brigade Road, Ashok Nagar',
-      phone: '+91 98765 33445',
-      openTimings: '10:00 AM - 09:30 PM',
-      activeDealsCount: 16,
-      featuredOffer: 'Flat 40% OFF Nike Running Series',
-      image: 'nike_shoes.png',
-      verified: true
-    },
-    {
-      id: 6,
-      name: 'Puma Exclusive Outlet',
-      category: 'Footwear & Accessories',
-      rating: 4.6,
-      reviewsCount: 110,
-      distance: '2.0 km away',
-      locality: 'Jayanagar 4th Block, Bengaluru',
-      address: '11th Main Rd, 4th Block, Jayanagar',
-      phone: '+91 98765 55667',
-      openTimings: '10:30 AM - 09:00 PM',
-      activeDealsCount: 11,
-      featuredOffer: 'Up to 60% OFF Seasonal Sale',
-      image: 'puma_shoe.png',
-      verified: true
-    }
-  ];
+  constructor() {
+    effect(() => {
+      const nextCity = this.locationService.activeCityFilter();
+      const version = this.locationService.citySelectionVersion();
+      if (this.initialized && (nextCity !== this.lastAppliedCity || version !== this.lastSelectionVersion)) {
+        this.lastAppliedCity = nextCity;
+        this.lastSelectionVersion = version;
+        this.cityFilterEnabled = true;
+        this.loadStores(nextCity);
+      }
+    });
+  }
 
-  constructor(private router: Router) {}
+  get activeCityName(): string | null {
+    return this.cityFilterEnabled ? this.locationService.activeCityFilter() : null;
+  }
 
-  ngOnInit() {}
+  ngOnInit() {
+    this.initialized = true;
+    this.lastAppliedCity = this.locationService.activeCityFilter();
+    this.lastSelectionVersion = this.locationService.citySelectionVersion();
+    this.loadStores(this.activeCityName);
+  }
+
+  loadStores(cityFilter: string | null = this.activeCityName) {
+    this.isLoading = true;
+    this.cdr.detectChanges();
+
+    forkJoin({
+      storesRes: this.dealService
+        .getStoresPaged({
+          status: 'ACTIVE',
+          city: cityFilter || undefined,
+          page: 0,
+          size: 100,
+        })
+        .pipe(catchError(() => of({ content: [] as BackendStore[], page: 0, size: 100, totalElements: 0, totalPages: 0, first: true, last: true }))),
+      dealsRes: this.dealService
+        .getDealsPaged({
+          dealStatus: 'ACTIVE',
+          city: cityFilter || undefined,
+          page: 0,
+          size: 100,
+        })
+        .pipe(catchError(() => of({ content: [] as BackendDeal[], page: 0, size: 100, totalElements: 0, totalPages: 0, first: true, last: true }))),
+    }).subscribe({
+      next: ({ storesRes, dealsRes }) => {
+        const dealsPerStore = new Map<number, number>();
+        for (const d of dealsRes.content || []) {
+          dealsPerStore.set(d.storeId, (dealsPerStore.get(d.storeId) || 0) + 1);
+        }
+
+        const catSet = new Set<string>(['All']);
+        this.allStores = (storesRes.content || []).map((s) => {
+          const category = s.description?.trim() || (s.storeType ? `${s.storeType} Partner` : 'Partner Store');
+          catSet.add(category);
+          const locality = [s.city, s.state].filter(Boolean).join(', ') || 'Across India';
+          return {
+            id: s.storeId,
+            name: s.storeName,
+            category,
+            rating: 4.8,
+            reviewsCount: Math.max(1, dealsPerStore.get(s.storeId) || 1),
+            distance: s.state || 'India',
+            locality,
+            address: s.websiteUrl ? `${locality} · ${s.websiteUrl}` : locality,
+            phone: s.supportPhone || '',
+            openTimings: '10:00 AM - 09:30 PM',
+            activeDealsCount: dealsPerStore.get(s.storeId) || 0,
+            featuredOffer: s.verified ? 'Verified Partner Offers' : 'Active Store Offers',
+            image: s.logoUrl || '',
+            verified: Boolean(s.verified),
+          };
+        });
+
+        this.categories = Array.from(catSet);
+        if (!this.categories.includes(this.selectedCategory)) {
+          this.selectedCategory = 'All';
+        }
+        this.isLoading = false;
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.allStores = [];
+        this.isLoading = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
 
   get filteredStores(): StoreItem[] {
     return this.allStores.filter(store => {
-      const matchesCategory = this.selectedCategory === 'All' || store.category.toLowerCase().includes(this.selectedCategory.toLowerCase());
-      const matchesSearch = !this.searchQuery || 
-        store.name.toLowerCase().includes(this.searchQuery.toLowerCase()) || 
-        store.locality.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
-        store.category.toLowerCase().includes(this.searchQuery.toLowerCase());
+      const matchesCategory = this.selectedCategory === 'All' || store.category.toLowerCase() === this.selectedCategory.toLowerCase();
+      const q = this.searchQuery.trim().toLowerCase();
+      const matchesSearch = !q ||
+        store.name.toLowerCase().includes(q) ||
+        store.locality.toLowerCase().includes(q) ||
+        store.category.toLowerCase().includes(q);
 
       return matchesCategory && matchesSearch;
     }).sort((a, b) => {
       if (this.selectedSort === 'rating') return b.rating - a.rating;
       if (this.selectedSort === 'deals') return b.activeDealsCount - a.activeDealsCount;
-      return 0; // default popular
+      return b.activeDealsCount - a.activeDealsCount;
     });
   }
 
   selectCategory(cat: string) {
     this.selectedCategory = cat;
+  }
+
+  showAllCities() {
+    this.cityFilterEnabled = false;
+    this.loadStores(null);
   }
 
   openDirections(store: StoreItem, event: MouseEvent) {
@@ -175,6 +174,7 @@ export class Stores implements OnInit {
 
   callStore(phone: string, event: MouseEvent) {
     event.stopPropagation();
+    if (!phone) return;
     window.open(`tel:${phone}`, '_self');
   }
 }

@@ -1,44 +1,92 @@
-<div class="page-container">
-        <div class="page-header">
-          <div>
-            <h1 class="page-title">Deal Analytics</h1>
-            <p class="page-subtitle">Track click-through rates, conversions and revenue</p>
-          </div>
-        </div>
+<div class="page-container fixed-table-layout">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Deal Analytics</h1>
+      <p class="page-subtitle">Track click-through rates, conversions and revenue</p>
+    </div>
+  </div>
 
-        <div class="stats-grid">
-          <div class="stat-card" *ngFor="let s of analyticsStats">
-            <div class="stat-title">{{s.title}}</div>
-            <div class="stat-value-row">
-              <span class="stat-value">{{s.value}}</span>
-              <span class="stat-badge positive">{{s.change}}</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="card table-card">
-          <div class="card-header">
-            <h3>Top Performing Deals</h3>
-          </div>
-
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Deal Title</th>
-                <th>Brand</th>
-                <th>Clicks</th>
-                <th>Conversions</th>
-                <th>Revenue Generated</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let d of topDeals">
-                <td class="font-semibold">{{d.title}}</td>
-                <td>{{d.brand}}</td>
-                <td class="font-semibold">{{d.clicks}}</td>
-                <td class="font-semibold text-green">{{d.conversions}}</td>
-                <td class="font-bold text-pink">{{d.revenue}}</td>
-              </tr>
-            </tbody>
-          </table>
+  <ng-container *ngIf="isLoading">
+    <app-skeleton-loader variant="kpi" [cards]="4"></app-skeleton-loader>
+    <div class="card table-card fixed-table-card">
+      <div class="card-header">
+        <h3>Top Performing Deals</h3>
       </div>
+      <div class="table-scroll-area">
+        <app-skeleton-loader
+          variant="table"
+          [rows]="5"
+          [columns]="6"
+          [hasAvatar]="false"
+        ></app-skeleton-loader>
+      </div>
+    </div>
+  </ng-container>
+
+  <ng-container *ngIf="!isLoading">
+    <div class="stats-grid">
+      <div class="stat-card" *ngFor="let s of analyticsStats">
+        <div class="stat-title">{{s.title}}</div>
+        <div class="stat-value-row">
+          <span class="stat-value">{{s.value}}</span>
+          <span class="stat-badge positive">{{s.change}}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card table-card fixed-table-card">
+      <div class="card-header">
+        <h3>Top Performing Deals</h3>
+      </div>
+
+      <div *ngIf="isTableLoading" class="table-loading-bar"></div>
+
+      <div class="table-scroll-area">
+        <app-skeleton-loader
+          *ngIf="isTableLoading"
+          variant="table"
+          [rows]="pageSize > 6 ? 6 : pageSize"
+          [columns]="6"
+          [hasAvatar]="false"
+        ></app-skeleton-loader>
+
+        <table class="data-table" *ngIf="!isTableLoading">
+        <thead>
+          <tr>
+            <th>Deal Title</th>
+            <th>Brand</th>
+            <th>Impressions</th>
+            <th>Clicks</th>
+            <th>Conversions</th>
+            <th>Revenue Generated</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let d of topDeals">
+            <td class="font-semibold">{{d.title}}</td>
+            <td>{{d.brand}}</td>
+            <td>{{d.impressions | number}}</td>
+            <td class="font-semibold">{{d.clicks | number}}</td>
+            <td class="font-semibold text-green">{{d.conversions | number}}</td>
+            <td class="font-bold text-pink">₹{{d.revenue | number}}</td>
+          </tr>
+          <tr *ngIf="topDeals.length === 0">
+            <td colspan="6" style="text-align: center; color: #7e818c; padding: 24px;">
+              No deals available for analytics yet.
+            </td>
+          </tr>
+        </tbody>
+        </table>
+      </div>
+
+      <app-pagination-bar
+        [page]="currentPage"
+        [size]="pageSize"
+        [totalElements]="totalElements"
+        [totalPages]="totalPages"
+        itemLabel="deals"
+        (pageChange)="onPageChange($event)"
+      ></app-pagination-bar>
+    </div>
+  </ng-container>
+</div>

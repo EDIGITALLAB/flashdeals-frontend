@@ -30,8 +30,21 @@ export class MainSidebar {
     return this.sidebarService.isCollapsed();
   }
 
+  get profileRoute(): string {
+    return this.authService.isAdmin() || this.authService.isSeller()
+      ? this.authService.portalRoute('profile')
+      : '/profile';
+  }
+
   logoutUser() {
-    this.authService.logout();
+    this.authService.logout('all');
+    if (
+      this.router.url.startsWith('/profile') ||
+      this.router.url.startsWith('/admin') ||
+      this.router.url.startsWith('/seller')
+    ) {
+      this.router.navigate(['/']);
+    }
   }
 
   toggleUpgradeModal(event: Event) {
