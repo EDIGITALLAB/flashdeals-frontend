@@ -1,6 +1,8 @@
 import { Component, Input, Output, EventEmitter, HostBinding, HostListener, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
+export type ExploreQuickTab = 'all' | 'high_discount' | 'verified' | 'popular';
+
 interface PriceOption {
   label: string;
   min: number | null;
@@ -15,14 +17,22 @@ interface PriceOption {
 })
 export class ProductToolbar {
   @Input() view: 'pills' | 'header' = 'pills';
-  @Input() viewMode: 'list' | 'grid' = 'list';
+  @Input() viewMode: 'list' | 'grid' = 'grid';
   @Output() viewModeChange = new EventEmitter<'list' | 'grid'>();
+
+  @Input() activeTab: ExploreQuickTab = 'all';
+  @Output() tabChange = new EventEmitter<ExploreQuickTab>();
 
   @Input() selectedPriceFilterLabel = 'All';
   @Output() priceFilterChange = new EventEmitter<{ min: number | null; max: number | null; label: string }>();
 
   @Input() selectedSortLabel = 'Sort By';
   @Output() sortChange = new EventEmitter<string>();
+
+  @Input() totalResults: number = 0;
+  @Input() searchQuery: string = '';
+  @Input() isLoading: boolean = false;
+  @Input() wishlistOnly: boolean = false;
 
   showPriceDropdown = false;
   showSortDropdown = false;
@@ -36,17 +46,34 @@ export class ProductToolbar {
   ];
 
   sortOptions = [
-    { label: 'Relevance', value: 'relevance' },
+    { label: 'Relevance (Newest)', value: 'relevance' },
     { label: 'Price: Low to High', value: 'price_asc' },
     { label: 'Price: High to Low', value: 'price_desc' },
     { label: 'Discount: High to Low', value: 'discount_desc' },
-    { label: 'Rating: High to Low', value: 'rating_desc' }
+    { label: 'Most Popular', value: 'popular_desc' }
   ];
 
   constructor(private elementRef: ElementRef) {}
 
   @HostBinding('class') get hostClass() {
     return this.view === 'pills' ? 'toolbar-pills' : 'toolbar-header';
+  }
+
+  get resultsHeaderText(): string {
+    if (this.isLoading) {
+      return 'Loading live deals...';
+    }
+    if (this.wishlistOnly) {
+      return `Saved Wishlist (${this.totalResults} ${this.totalResults === 1 ? 'Deal' : 'Deals'})`;
+    }
+    if (this.searchQuery.trim()) {
+      return `${this.totalResults.toLocaleString('en-IN')} Results for "${this.searchQuery.trim()}"`;
+    }
+    return `${this.totalResults.toLocaleString('en-IN')} ${this.totalResults === 1 ? 'Deal' : 'Deals'} Found`;
+  }
+
+  selectTab(tab: ExploreQuickTab) {
+    this.tabChange.emit(tab);
   }
 
   setViewMode(mode: 'list' | 'grid') {

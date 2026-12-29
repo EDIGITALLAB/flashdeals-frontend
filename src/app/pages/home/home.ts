@@ -1,8 +1,21 @@
-import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, ElementRef, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
 import { MainSidebar } from '../../components/main-sidebar/main-sidebar';
 import { Navbar } from '../../components/navbar/navbar';
+import { SkeletonLoaderComponent } from '../../components/skeleton-loader/skeleton-loader';
+import { LocationService } from '../../services/location.service';
+import { ToastService } from '../../services/toast.service';
+import { WishlistService } from '../../services/wishlist.service';
+import { buildDealLinkSegments } from '../../utils/deal-url.util';
+import {
+  BackendCategory,
+  BackendDeal,
+  BackendProduct,
+  BackendStore,
+  DealService,
+} from '../../services/deal.service';
 
 interface Deal {
   id: number;
@@ -16,7 +29,15 @@ interface Deal {
   ratingCount?: string;
   isPrime?: boolean;
   category?: string;
+  categoryLabel?: string;
+  storeName?: string;
+  storeLocation?: string;
+  couponCode?: string | null;
   rank?: string;
+  endDateMs?: number | null;
+  endDateIso?: string | null;
+  timerText?: string;
+  isEndingSoon?: boolean;
 }
 
 export interface QuadFeaturedItem {
@@ -81,12 +102,45 @@ export interface PopularStore {
 
 @Component({
   selector: 'app-home',
-  imports: [CommonModule, RouterLink, MainSidebar, Navbar],
+  imports: [CommonModule, RouterLink, MainSidebar, Navbar, SkeletonLoaderComponent],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
 export class Home implements OnInit, OnDestroy {
-  constructor(private cdr: ChangeDetectorRef) {}
+  readonly locationService = inject(LocationService);
+  readonly wishlistService = inject(WishlistService);
+  private toast = inject(ToastService);
+  private dealService = inject(DealService);
+
+  private storeMap = new Map<number, BackendStore>();
+  private productMap = new Map<number, BackendProduct>();
+  private categoryMap = new Map<number, BackendCategory>();
+  private brandNameMap = new Map<number, string>();
+  private metadataLoaded = false;
+  private lastAppliedCity: string | null | undefined = undefined;
+  private lastSelectionVersion = 0;
+  cityFilterEnabled = true;
+
+  isHomeDealsLoading = true;
+  isHomeStoresLoading = true;
+
+  constructor(private cdr: ChangeDetectorRef) {
+    effect(() => {
+      const nextCity = this.locationService.activeCityFilter();
+      const version = this.locationService.citySelectionVersion();
+      if (this.metadataLoaded && (nextCity !== this.lastAppliedCity || version !== this.lastSelectionVersion)) {
+        this.lastAppliedCity = nextCity;
+        this.lastSelectionVersion = version;
+        this.cityFilterEnabled = true;
+        this.selectedDealFilter = 'all';
+        this.loadCityScopedContent(nextCity);
+      }
+    });
+  }
+
+  get activeCityName(): string | null {
+    return this.cityFilterEnabled ? this.locationService.activeCityFilter() : null;
+  }
 
   @ViewChild('quadGrid') quadGrid!: ElementRef<HTMLDivElement>;
 
@@ -98,63 +152,7 @@ export class Home implements OnInit, OnDestroy {
     this.quadGrid.nativeElement.scrollBy({ left: 320, behavior: 'smooth' });
   }
 
-  headerSecondsLeft = 2 * 3600 + 14 * 60 + 22;
-  headerTimerString = '02 : 14 : 22';
-
-  nearbyStores: PopularStore[] = [
-    {
-      id: 1,
-      name: 'Adidas Performance Hub',
-      category: 'Footwear & Accessories',
-      rating: 4.9,
-      reviewsCount: 184,
-      distance: '1.2 km away',
-      locality: 'Koramangala, Bengaluru',
-      activeDealsCount: 14,
-      featuredOffer: 'Flat 50% OFF In-Store Deals',
-      image: '/adidas_shoe.png',
-      verified: true
-    },
-    {
-      id: 2,
-      name: 'boAt Experience Centre',
-      category: 'Electronics & Audio',
-      rating: 4.8,
-      reviewsCount: 312,
-      distance: '2.5 km away',
-      locality: 'Indiranagar, Bengaluru',
-      activeDealsCount: 22,
-      featuredOffer: 'Up to 70% OFF Flash Coupon',
-      image: '/boat_headphones.png',
-      verified: true
-    },
-    {
-      id: 3,
-      name: 'Royal Fashion Superstore',
-      category: 'Fashion & Apparel',
-      rating: 4.7,
-      reviewsCount: 96,
-      distance: '0.8 km away',
-      locality: 'MG Road, Bengaluru',
-      activeDealsCount: 18,
-      featuredOffer: 'Buy 1 Get 1 Free on Wearables',
-      image: '/myntra_fashion.jpg',
-      verified: true
-    },
-    {
-      id: 5,
-      name: 'Nike Flagship Store',
-      category: 'Footwear & Accessories',
-      rating: 4.9,
-      reviewsCount: 250,
-      distance: '3.1 km away',
-      locality: 'Brigade Road, Bengaluru',
-      activeDealsCount: 19,
-      featuredOffer: 'Flat 55% OFF Running Shoes',
-      image: '/nike_shoe.png',
-      verified: true
-    }
-  ];
+  nearbyStores: PopularStore[] = [];
 
 
   // Amazon-Style Signature Quad Cards (4 Categories / 2x2 Grid)
@@ -241,19 +239,11 @@ export class Home implements OnInit, OnDestroy {
   // Deal category filter
   selectedDealFilter = 'all';
 
-  dealFilters = [
-    { id: 'all', label: 'All Deals' },
-    { id: 'electronics', label: 'Electronics' },
-    { id: 'fashion', label: 'Fashion & Shoes' },
-    { id: 'food', label: 'Dining & Foods' }
+  dealFilters: Array<{ id: string; label: string }> = [
+    { id: 'all', label: 'All Deals' }
   ];
 
-  deals: Deal[] = [
-    { id: 1, brand: 'Nike', discount: '60% OFF', title: "Nike Revolution 7 Men's Running Shoes", price: '₹2,399', originalPrice: '₹5,999', image: '/nike_shoes.png', rating: 4.6, ratingCount: '2,410', isPrime: true, category: 'fashion' },
-    { id: 2, brand: 'boAt', discount: '70% OFF', title: 'boAt Airdopes 141 ANC Wireless Earbuds', price: '₹1,499', originalPrice: '₹4,999', image: '/boat_headphones.png', rating: 4.4, ratingCount: '15,820', isPrime: true, category: 'electronics' },
-    { id: 3, brand: 'Myntra', discount: '40% OFF', title: "Roadster Women's Denim Trucker Jacket", price: '₹1,799', originalPrice: '₹2,999', image: '/myntra_denim.jpg', rating: 4.5, ratingCount: '890', isPrime: true, category: 'fashion' },
-    { id: 4, brand: 'Swiggy', discount: '50% OFF', title: 'Swiggy Gourmet Dining & Family Combos', price: '₹250', originalPrice: '₹500', image: '/swiggy_meal.jpg', rating: 4.7, ratingCount: '5,300', isPrime: false, category: 'food' }
-  ];
+  deals: Deal[] = [];
 
   get filteredDeals() {
     if (this.selectedDealFilter === 'all') {
@@ -507,14 +497,157 @@ export class Home implements OnInit, OnDestroy {
     { id: 303, title: 'Minimalist 10% Vitamin C Serum', price: '₹599', originalPrice: '₹899', image: '/cat_health.jpg', rating: 4.7, reviews: '3.1k', isPrime: true }
   ];
 
-  wishlistMap: { [key: number]: boolean } = {};
   addedToCartToast: string | null = null;
   private cartToastTimeout: any;
 
+  isWishlisted(id: number): boolean {
+    return this.wishlistService.isWishlisted(id);
+  }
+
   toggleWishlist(id: number, event: Event) {
+    event.preventDefault();
     event.stopPropagation();
-    this.wishlistMap[id] = !this.wishlistMap[id];
+    const added = this.wishlistService.toggle(id);
+    this.toast.success(added ? 'Saved to your wishlist!' : 'Removed from wishlist.');
     this.cdr.detectChanges();
+  }
+
+  showAllCities(): void {
+    this.cityFilterEnabled = false;
+    this.loadCityScopedContent(null);
+  }
+
+  private loadLiveMetadata(): void {
+    this.isHomeDealsLoading = true;
+    this.isHomeStoresLoading = true;
+    this.lastAppliedCity = this.locationService.activeCityFilter();
+    this.lastSelectionVersion = this.locationService.citySelectionVersion();
+
+    forkJoin({
+      brands: this.dealService.getBrands().pipe(catchError(() => of([]))),
+      categories: this.dealService.getCategories().pipe(catchError(() => of([] as BackendCategory[]))),
+      products: this.dealService.getProducts().pipe(catchError(() => of([] as BackendProduct[]))),
+      stores: this.dealService.getStores().pipe(catchError(() => of([] as BackendStore[]))),
+    }).subscribe({
+      next: ({ brands, categories, products, stores }) => {
+        this.brandNameMap = new Map((brands || []).map((b) => [b.brandId, b.brandName]));
+        this.categoryMap = new Map((categories || []).map((c) => [c.categoryId, c]));
+        this.productMap = new Map((products || []).map((p) => [p.productId, p]));
+        this.storeMap = new Map((stores || []).map((s) => [s.storeId, s]));
+        this.metadataLoaded = true;
+        this.loadCityScopedContent(this.activeCityName);
+      },
+      error: () => {
+        this.isHomeDealsLoading = false;
+        this.isHomeStoresLoading = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  private loadCityScopedContent(cityFilter: string | null): void {
+    this.isHomeDealsLoading = true;
+    this.isHomeStoresLoading = true;
+    this.cdr.detectChanges();
+
+    forkJoin({
+      dealsRes: this.dealService
+        .getDealsPaged({
+          dealStatus: 'ACTIVE',
+          city: cityFilter || undefined,
+          page: 0,
+          size: 8,
+          sort: 'dealId,desc',
+        })
+        .pipe(catchError(() => of({ content: [] as BackendDeal[], page: 0, size: 8, totalElements: 0, totalPages: 0, first: true, last: true }))),
+      storesRes: this.dealService
+        .getStoresPaged({
+          status: 'ACTIVE',
+          city: cityFilter || undefined,
+          page: 0,
+          size: 8,
+        })
+        .pipe(catchError(() => of({ content: [] as BackendStore[], page: 0, size: 8, totalElements: 0, totalPages: 0, first: true, last: true }))),
+    }).subscribe({
+      next: ({ dealsRes, storesRes }) => {
+        const backendDeals = dealsRes.content || [];
+        const dealsPerStore = new Map<number, number>();
+        for (const d of backendDeals) {
+          dealsPerStore.set(d.storeId, (dealsPerStore.get(d.storeId) || 0) + 1);
+        }
+
+        const catSet = new Map<string, string>();
+        this.deals = backendDeals.map((d) => {
+          const prod = this.productMap.get(d.productId);
+          const store = this.storeMap.get(d.storeId);
+          const brandName = (prod ? this.brandNameMap.get(prod.brandId) : undefined) || store?.storeName || 'FlashDeals';
+          const catName = (prod ? this.categoryMap.get(prod.categoryId)?.categoryName : undefined) || 'General';
+          const catKey = catName.toLowerCase();
+          catSet.set(catKey, catName);
+
+          const orig = Number(d.originalPrice) || 0;
+          const disc = Number(d.discountedPrice) || 0;
+          const pct =
+            d.discountPercentage != null
+              ? Math.round(Number(d.discountPercentage))
+              : orig > 0
+                ? Math.max(0, Math.round(((orig - disc) / orig) * 100))
+                : 0;
+          const locationText = [store?.city, store?.state].filter(Boolean).join(', ');
+
+          const parsedEndMs = d.endDate ? new Date(d.endDate).getTime() : NaN;
+          const endDateMs = Number.isFinite(parsedEndMs) ? parsedEndMs : null;
+
+          return {
+            id: d.dealId,
+            brand: brandName,
+            discount: pct > 0 ? `${pct}% OFF` : 'HOT DEAL',
+            title: d.dealTitle,
+            price: `₹${disc.toLocaleString('en-IN')}`,
+            originalPrice: `₹${orig.toLocaleString('en-IN')}`,
+            image: d.dealImageUrl || prod?.productImage || '',
+            isPrime: Boolean(store?.verified),
+            category: catKey,
+            categoryLabel: catName,
+            storeName: store?.storeName || 'FlashDeals Partner',
+            storeLocation: locationText || undefined,
+            couponCode: d.couponCode,
+            endDateMs,
+            endDateIso: d.endDate || null,
+          };
+        });
+
+        this.updateTimers();
+
+        this.dealFilters = [
+          { id: 'all', label: 'All Deals' },
+          ...Array.from(catSet.entries()).map(([id, label]) => ({ id, label })),
+        ];
+
+        this.nearbyStores = (storesRes.content || []).slice(0, 4).map((s) => ({
+          id: s.storeId,
+          name: s.storeName,
+          category: s.description || (s.storeType ? `${s.storeType} Store` : 'Partner Store'),
+          rating: 4.8,
+          reviewsCount: Math.max(1, dealsPerStore.get(s.storeId) || 1),
+          distance: s.state || 'India',
+          locality: [s.city, s.state].filter(Boolean).join(', ') || 'Verified Store',
+          activeDealsCount: dealsPerStore.get(s.storeId) || 0,
+          featuredOffer: s.verified ? 'Verified Store Offers' : 'Active Partner Deals',
+          image: s.logoUrl || '',
+          verified: Boolean(s.verified),
+        }));
+
+        this.isHomeDealsLoading = false;
+        this.isHomeStoresLoading = false;
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.isHomeDealsLoading = false;
+        this.isHomeStoresLoading = false;
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   addToCart(itemTitle: string, event: Event) {
@@ -652,13 +785,11 @@ export class Home implements OnInit, OnDestroy {
   ngOnInit() {
     this.updateTimers();
     this.intervalId = setInterval(() => {
-      if (this.headerSecondsLeft > 0) {
-        this.headerSecondsLeft--;
-      }
       this.updateTimers();
     }, 1000);
 
     this.startCarouselAutoplay();
+    this.loadLiveMetadata();
   }
 
   ngOnDestroy() {
@@ -693,6 +824,7 @@ export class Home implements OnInit, OnDestroy {
 
   resumeCarousel() {
     this.startCarouselAutoplay();
+    this.loadLiveMetadata();
   }
 
   nextSlide() {
@@ -704,12 +836,14 @@ export class Home implements OnInit, OnDestroy {
     this.currentSlide = (this.currentSlide - 1 + this.slides.length) % this.slides.length;
     this.cdr.detectChanges();
     this.startCarouselAutoplay();
+    this.loadLiveMetadata();
   }
 
   setSlide(index: number) {
     this.currentSlide = index;
     this.cdr.detectChanges();
     this.startCarouselAutoplay();
+    this.loadLiveMetadata();
   }
 
   copyCoupon(code: string, event: Event) {
@@ -738,24 +872,36 @@ export class Home implements OnInit, OnDestroy {
   }
 
   private updateTimers() {
-    this.headerTimerString = this.formatTime(this.headerSecondsLeft);
+    const now = Date.now();
+    for (const deal of this.deals) {
+      if (deal.endDateMs == null) {
+        deal.timerText = undefined;
+        deal.isEndingSoon = false;
+        continue;
+      }
+      const secondsLeft = Math.max(0, Math.floor((deal.endDateMs - now) / 1000));
+      deal.timerText = secondsLeft > 0 ? this.formatDuration(secondsLeft) : 'Expired';
+      deal.isEndingSoon = secondsLeft > 0 && secondsLeft <= 3600;
+    }
     this.cdr.detectChanges();
   }
 
-  private formatTime(totalSeconds: number): string {
-    const hrs = Math.floor(totalSeconds / 3600);
-    const mins = Math.floor((totalSeconds % 3600) / 60);
-    const secs = totalSeconds % 60;
-    return `${this.pad(hrs)} : ${this.pad(mins)} : ${this.pad(secs)}`;
+  private formatDuration(totalSeconds: number): string {
+    const safe = Math.max(0, Math.floor(totalSeconds));
+    const days = Math.floor(safe / 86400);
+    const hrs = Math.floor((safe % 86400) / 3600);
+    const mins = Math.floor((safe % 3600) / 60);
+    const secs = safe % 60;
+    const hms = `${this.pad(hrs)}:${this.pad(mins)}:${this.pad(secs)}`;
+    return days > 0 ? `${days}d ${hms}` : hms;
+  }
+
+  dealRoute(id: number, title?: string | null): string[] {
+    return buildDealLinkSegments(id, title);
   }
 
   private pad(num: number): string {
     return num < 10 ? '0' + num : num.toString();
-  }
-
-  getTimeSegments(timerString: string | undefined): string[] {
-    if (!timerString) return ['00', '00', '00'];
-    return timerString.split(' : ');
   }
 }
 

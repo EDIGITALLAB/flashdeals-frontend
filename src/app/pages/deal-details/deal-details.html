@@ -3,8 +3,11 @@
   <app-navbar />
 
   <div class="details-page-container">
+    @if (isLoading) {
+      <app-skeleton-loader variant="form" [cards]="2" [fieldsPerCard]="4"></app-skeleton-loader>
+    } @else {
     <!-- Breadcrumbs -->
-    <app-breadcrumb [productName]="currentProduct.name" [category]="'Footwear'" />
+    <app-breadcrumb [productName]="currentProduct.name" [category]="currentProduct.category || 'Deals'" [subcategory]="currentProduct.brand || 'Partner'" />
 
     <!-- Main Product & Offline Store Section (2-Column Grid Layout) -->
     <div class="product-main-grid">
@@ -14,7 +17,7 @@
         <div class="gallery-wrapper">
           <!-- Thumbnails Strip -->
           <div class="thumbnails-strip">
-            @for (img of currentProduct.images; track $index) {
+            @for (img of displayImages; track $index) {
               <button class="thumb-btn" [class.active]="currentImgIndex === $index" (click)="selectImg($index)">
                 <img [src]="img" [alt]="'Product thumbnail ' + ($index + 1)">
               </button>
@@ -26,73 +29,75 @@
             <span class="discount-overlay-badge">{{ currentProduct.discount }}% OFF IN-STORE</span>
             
             <div class="top-overlay-tools">
-              <button class="tool-circle-btn" [class.active]="isWishlisted" (click)="toggleWishlist()" title="Wishlist">
+              <button class="tool-circle-btn" [class.active]="isWishlisted" (click)="toggleWishlist($event)" [title]="isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist'">
                 <span class="material-symbols-outlined">{{ isWishlisted ? 'favorite' : 'favorite_border' }}</span>
-              </button>
-              <button class="tool-circle-btn" title="Fullscreen Zoom">
-                <span class="material-symbols-outlined">fullscreen</span>
               </button>
             </div>
 
             <!-- Carousel Arrows -->
-            <button class="carousel-arrow arrow-left" (click)="prevImg()" title="Previous Image">
-              <span class="material-symbols-outlined">chevron_left</span>
-            </button>
-            <button class="carousel-arrow arrow-right" (click)="nextImg()" title="Next Image">
-              <span class="material-symbols-outlined">chevron_right</span>
-            </button>
+            @if (displayImages.length > 1) {
+              <button class="carousel-arrow arrow-left" (click)="prevImg()" title="Previous Image">
+                <span class="material-symbols-outlined">chevron_left</span>
+              </button>
+              <button class="carousel-arrow arrow-right" (click)="nextImg()" title="Next Image">
+                <span class="material-symbols-outlined">chevron_right</span>
+              </button>
+            }
 
             <!-- Main Product Image -->
-            <img [src]="selectedImage" [alt]="currentProduct.name" class="main-shoe-image">
+            @if (selectedImage) {
+              <img [src]="selectedImage" [alt]="currentProduct.name" class="main-shoe-image">
+            } @else {
+              <span style="font-size: 64px; opacity: 0.65;">🛍️</span>
+            }
           </div>
         </div>
 
-        <!-- Interactive Action Tools Bar (3D, Try On, Size Guide, Share) -->
+        <!-- Interactive Action Tools Bar -->
         <div class="interactive-tools-bar">
-          <button class="interactive-btn">
-            <span class="material-symbols-outlined tool-icon">view_in_ar</span>
-            <span>View in 3D</span>
-          </button>
-          <button class="interactive-btn">
-            <span class="material-symbols-outlined tool-icon">accessibility_new</span>
-            <span>Try On</span>
-          </button>
-          <button class="interactive-btn">
-            <span class="material-symbols-outlined tool-icon">straighten</span>
-            <span>Size Guide</span>
-          </button>
-          <button class="interactive-btn">
+          @if (categoryVariantProfile.key === 'clothing' || categoryVariantProfile.key === 'footwear') {
+            <button type="button" class="interactive-btn" (click)="scrollToSpecs()">
+              <span class="material-symbols-outlined tool-icon">straighten</span>
+              <span>Size Guide</span>
+            </button>
+          } @else {
+            <button type="button" class="interactive-btn" (click)="scrollToSpecs()">
+              <span class="material-symbols-outlined tool-icon">description</span>
+              <span>Specifications</span>
+            </button>
+          }
+          <button type="button" class="interactive-btn" (click)="shareDeal()">
             <span class="material-symbols-outlined tool-icon">share</span>
             <span>Share Deal</span>
           </button>
         </div>
 
-        <!-- Offline Store Verification Highlights Card -->
-        <div class="tech-highlights-card">
-          <div class="tech-card-header">
-            <span class="material-symbols-outlined tech-header-icon">storefront</span>
-            <span class="tech-card-title">Verified Offline Partner Store</span>
+        <!-- Compact Offline Redemption Guide (Fills space below image purposefully) -->
+        <div class="offline-how-card">
+          <div class="offline-how-header">
+            <span class="material-symbols-outlined">storefront</span>
+            <span>How Offline Store Offer Works</span>
           </div>
-          <div class="tech-pills-row">
-            <div class="tech-pill">
-              <span class="material-symbols-outlined pill-icon">verified</span>
-              <div class="pill-text">
-                <strong>100% Genuine Product</strong>
-                <span>Official {{ currentProduct.brand }}</span>
+          <div class="offline-steps-row">
+            <div class="offline-step-pill">
+              <span class="step-num">1</span>
+              <div class="step-copy">
+                <strong>Grab Offer Pass</strong>
+                <span>Free claim, no advance</span>
               </div>
             </div>
-            <div class="tech-pill">
-              <span class="material-symbols-outlined pill-icon">pin_drop</span>
-              <div class="pill-text">
-                <strong>{{ currentProduct.storeDistance }}</strong>
-                <span>{{ currentProduct.storeCity }}</span>
+            <div class="offline-step-pill">
+              <span class="step-num">2</span>
+              <div class="step-copy">
+                <strong>Visit Store Counter</strong>
+                <span>Inspect product in-person</span>
               </div>
             </div>
-            <div class="tech-pill">
-              <span class="material-symbols-outlined pill-icon">schedule</span>
-              <div class="pill-text">
-                <strong>Open Today</strong>
-                <span>{{ currentProduct.storeTimings }}</span>
+            <div class="offline-step-pill">
+              <span class="step-num">3</span>
+              <div class="step-copy">
+                <strong>Save {{ effectiveDiscount }}% On-Spot</strong>
+                <span>Pay directly at billing</span>
               </div>
             </div>
           </div>
@@ -101,55 +106,81 @@
 
       <!-- CENTER: Product Info & In-Store Availability Details -->
       <div class="product-center-details">
-        <!-- Brand Header -->
+        <!-- Brand & Store Header -->
         <div class="brand-header-row">
           <div class="brand-logo-name">
-            <svg class="nike-swoosh-icon" viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
-              <path d="M21.707 11.293l-8-8A.997.997 0 0013 3H4a1 1 0 00-1 1v9a1 1 0 00.293.707l8 8a.997.997 0 001.414 0l9-9a.997.997 0 000-1.414zM12.414 20L5 12.586V5h7.586L20 12.414 12.414 20z"/>
-            </svg>
+            <span class="material-symbols-outlined" style="font-size: 20px; color: var(--primary-color);">sell</span>
             <div class="brand-info-text">
-              <h4 class="brand-title-name">{{ currentProduct.brand }}</h4>
-              <a (click)="openDirections()" class="visit-store-link">Get Store Directions &gt;</a>
+              <a [routerLink]="['/explore']" [queryParams]="{ brand: currentProduct.brand }" class="visit-store-link" style="font-size: 13px; font-weight: 700;">
+                {{ currentProduct.brand }} &gt;
+              </a>
             </div>
           </div>
+          @if (currentProduct.sellerUserId) {
+            <a [routerLink]="['/store-details']" [queryParams]="{ sellerId: currentProduct.sellerUserId }" class="visit-store-link">
+              Visit Storefront &gt;
+            </a>
+          } @else {
+            <a (click)="openDirections()" class="visit-store-link" style="cursor: pointer;">Get Store Directions &gt;</a>
+          }
         </div>
 
         <!-- Title & Subtitle -->
-        <h1 class="product-title-large">{{ currentProduct.name }}</h1>
-        <p class="product-subtitle-text">{{ currentProduct.category }} (In-Store Exclusive Deal)</p>
+        <h1 class="product-title-large">{{ displayProductTitle }}</h1>
+        <p class="product-subtitle-text">
+          {{ currentProduct.category }} ·
+          @if (currentProduct.sellerUserId) {
+            <a [routerLink]="['/store-details']" [queryParams]="{ sellerId: currentProduct.sellerUserId }" class="subtitle-store-link">{{ currentProduct.storeName }}</a>
+          } @else {
+            {{ currentProduct.storeName }}
+          }
+        </p>
 
-        <!-- Ratings & Popularity Badge -->
+        <!-- Verification & Engagement Badge (Real data only) -->
+        @if (currentProduct.storeVerified || currentProduct.reviewsCount > 0 || currentProduct.storeReviewsCount > 0) {
         <div class="ratings-sales-row">
-          <div class="rating-badge-green">
-            <span class="star-icon">★</span>
-            <span class="rating-val">{{ currentProduct.storeRating }}</span>
-          </div>
-          <span class="ratings-count-link">({{ currentProduct.storeReviewsCount }} Store Ratings)</span>
-          <span class="vertical-pipe">|</span>
-          <span class="bought-count-badge">🔥 100+ In-Store Coupons Claimed This Week</span>
+          @if (currentProduct.storeVerified) {
+            <div class="rating-badge-green">
+              <span class="material-symbols-outlined" style="font-size: 14px;">verified</span>
+              <span class="rating-val">Verified Store</span>
+            </div>
+          }
+          @if (currentProduct.reviewsCount > 0 || currentProduct.storeReviewsCount > 0) {
+            <span class="ratings-count-link">{{ currentProduct.reviewsCount }} Views · {{ currentProduct.storeReviewsCount }} Claims</span>
+          }
         </div>
+        }
 
         <!-- Pricing & Savings Section -->
         <div class="pricing-card-section">
           <div class="price-figures-row">
-            <span class="price-current-large">₹{{ currentProduct.price | number:'1.0-0' }}</span>
-            <span class="price-original-striked">₹{{ currentProduct.originalPrice | number:'1.0-0' }}</span>
-            <span class="discount-green-badge">({{ currentProduct.discount }}% OFF)</span>
-            <span class="save-amount-pill">Save ₹{{ (currentProduct.originalPrice - currentProduct.price) | number:'1.0-0' }}</span>
+            @if (effectiveDiscount > 0) {
+              <span class="fk-hero-discount">↓{{ effectiveDiscount }}%</span>
+            }
+            @if (effectiveOriginalPrice > effectivePrice) {
+              <span class="price-original-striked">₹{{ effectiveOriginalPrice | number:'1.0-0' }}</span>
+            }
+            <span class="price-current-large">₹{{ effectivePrice | number:'1.0-0' }}</span>
+            @if (effectiveSavings > 0) {
+              <span class="save-amount-pill">Save ₹{{ effectiveSavings | number:'1.0-0' }}</span>
+            }
           </div>
           <p class="tax-inclusive-text">Pay directly at store counter upon redemption</p>
 
           <div class="promo-deal-badges-row">
             <span class="promo-badge lowest-price-badge">
-              <span class="material-symbols-outlined icon-tiny">sell</span> In-Store Coupon Discount
+              <span class="material-symbols-outlined icon-tiny">storefront</span> In-Store Offer Only
             </span>
-            <span class="promo-badge limited-deal-badge">
-              <span class="material-symbols-outlined icon-tiny">bolt</span> Flash Deal - Limited Stock
-            </span>
+            @if (currentProduct.hasTrackedStock && currentProduct.totalStockLeft <= 5 && currentProduct.totalStockLeft > 0) {
+              <span class="promo-badge limited-deal-badge">
+                <span class="material-symbols-outlined icon-tiny">bolt</span> Limited Stock
+              </span>
+            }
           </div>
         </div>
 
-        <!-- REAL-TIME STORE STOCK DETAILS SECTION -->
+        <!-- REAL-TIME STORE STOCK DETAILS SECTION (Shown only when stock is tracked) -->
+        @if (currentProduct.hasTrackedStock) {
         <div class="store-stock-card">
           <div class="stock-header-row">
             <div class="stock-title-badge" [class.urgent-badge]="currentProduct.totalStockLeft <= 5">
@@ -159,58 +190,121 @@
             <span class="units-count-text">{{ currentProduct.totalStockLeft }} / {{ currentProduct.totalInitialStock }} Units Available</span>
           </div>
 
-          <!-- Stock Progress Bar -->
           <div class="stock-progress-track">
             <div class="stock-progress-fill" [style.width.%]="stockPercentage" [class.fill-urgent]="currentProduct.totalStockLeft <= 5"></div>
           </div>
         </div>
+        }
 
-        <!-- Size Selection -->
+        <!-- Color Selection -->
+        @if (availableColors.length > 0) {
         <div class="variant-selection-group">
-          <div class="variant-header-row">
-            <label class="variant-label">Select Size in Store (UK)</label>
-            <a href="#" class="size-guide-link">Size Chart</a>
-          </div>
-          <div class="size-options-flex">
-            @for (size of currentProduct.availableSizes; track size) {
-              <button 
-                class="size-box-btn" 
-                [class.selected]="selectedSize === size" 
-                [class.disabled-size]="currentProduct.sizeStockMap[size] === 0"
-                (click)="selectSize(size)"
+          <label class="variant-label">Colour: <span class="selected-color-name">{{ selectedColor }}</span></label>
+          <div class="color-swatches-flex">
+            @for (color of availableColors; track color.name) {
+              <button
+                type="button"
+                class="color-chip-btn"
+                [class.selected]="selectedColor === color.name"
+                [class.out-of-stock]="!isColorInStock(color.name)"
+                (click)="selectColor(color.name)"
+                [title]="color.name"
+                [attr.aria-label]="color.name"
               >
-                {{ size }}
-                <span class="mini-stock-dot" *ngIf="currentProduct.sizeStockMap[size] > 0"></span>
+                <span class="color-dot-circle" [style.background-color]="color.hex || '#1e293b'"></span>
               </button>
             }
           </div>
-          <p class="selected-size-stock-msg" *ngIf="currentSizeStock > 0">
-            ✓ Size UK {{ selectedSize }} is <strong>In Stock</strong> ({{ currentSizeStock }} units available at store)
-          </p>
-          <p class="selected-size-stock-msg out-msg" *ngIf="currentSizeStock === 0">
-            ⚠️ Size UK {{ selectedSize }} is currently <strong>Out of Stock</strong> at this store.
-          </p>
         </div>
+        }
 
-        <!-- Color Selection -->
+        <!-- Clean E-Commerce Size / Option Chips (Price updates in main box above) -->
+        @if (variantDisplayCards.length > 0) {
         <div class="variant-selection-group">
-          <label class="variant-label">Color: <span class="selected-color-name">{{ selectedColor }}</span></label>
-          <div class="color-swatches-flex">
-            <button class="color-swatch-btn color-black" [class.selected]="selectedColor === 'Black/White'" (click)="selectColor('Black/White')" title="Black/White"></button>
-            <button class="color-swatch-btn color-grey" [class.selected]="selectedColor === 'Light Grey'" (click)="selectColor('Light Grey')" title="Light Grey"></button>
-            <button class="color-swatch-btn color-blue" [class.selected]="selectedColor === 'Royal Blue'" (click)="selectColor('Royal Blue')" title="Royal Blue"></button>
-            <button class="color-swatch-btn color-white" [class.selected]="selectedColor === 'Pure White'" (click)="selectColor('Pure White')" title="Pure White"></button>
-            <button class="color-swatch-btn color-green" [class.selected]="selectedColor === 'Olive Green'" (click)="selectColor('Olive Green')" title="Olive Green"></button>
+          <div class="variant-header-row">
+            <label class="variant-label">{{ categoryVariantProfile.storefrontLabel }}: <span class="selected-color-name">{{ selectedSize }}</span></label>
+            @if (categoryVariantProfile.key === 'clothing' || categoryVariantProfile.key === 'footwear') {
+              <button type="button" class="size-guide-link-btn" (click)="scrollToSpecs()">Size Guide</button>
+            }
           </div>
+          <div class="size-scroll-shell">
+            <div #sizeScrollContainer class="size-options-flex" (scroll)="updateSizeScrollArrows()">
+              @for (vc of primaryVariantCards; track vc.option) {
+                <button
+                  type="button"
+                  class="size-box-btn"
+                  [class.selected]="selectedSize === vc.option && vc.status === 'available'"
+                  [class.other-colors]="vc.status === 'other_colors'"
+                  [class.disabled-size]="vc.status === 'out_of_stock'"
+                  [title]="vc.status === 'other_colors' && vc.alternateColorName ? ('Available in ' + vc.alternateColorName) : (vc.status === 'out_of_stock' ? 'Out of stock' : vc.option)"
+                  (click)="onVariantCardClick(vc)"
+                >
+                  {{ vc.option }}
+                </button>
+              }
+            </div>
+            @if (hasSizeOverflow) {
+              <button
+                type="button"
+                class="size-scroll-arrow right"
+                (click)="scrollSizesNext()"
+                aria-label="Scroll sizes"
+                [title]="atSizeScrollEnd ? 'Back to first size' : 'More sizes'"
+              >
+                <span class="material-symbols-outlined">{{ atSizeScrollEnd ? 'chevron_left' : 'chevron_right' }}</span>
+              </button>
+            }
+          </div>
+          @if (otherColorVariantCards.length > 0) {
+            <div class="other-color-variants-strip">
+              <span class="other-color-strip-label">Other colour options:</span>
+              <div class="other-color-chips-inline">
+                @for (vc of otherColorVariantCards; track vc.option) {
+                  <button
+                    type="button"
+                    class="other-color-switch-pill"
+                    (click)="onVariantCardClick(vc)"
+                    [title]="vc.alternateColorName ? ('Switch to ' + vc.alternateColorName + ' · ' + vc.option) : vc.option"
+                  >
+                    @if (vc.alternateColorName) {
+                      <span class="mini-color-dot" [style.background-color]="getColorHex(vc.alternateColorName)"></span>
+                    }
+                    <span>{{ vc.option }}</span>
+                    @if (vc.alternateColorName) {
+                      <span class="other-color-name-tag">· {{ vc.alternateColorName }}</span>
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+          }
+          @if (currentProduct.hasTrackedStock && currentVariantStock !== null) {
+            @if (currentVariantStock > 0) {
+              <p class="selected-size-stock-msg">
+                ✓ {{ selectedSize }}@if (selectedColor) { ({{ selectedColor }}) } is <strong>In Stock</strong> ({{ currentVariantStock }} units available)
+              </p>
+            } @else {
+              <p class="selected-size-stock-msg out-msg">
+                ⚠️ {{ selectedSize }}@if (selectedColor) { ({{ selectedColor }}) } is currently <strong>Out of Stock</strong>.
+              </p>
+            }
+          }
         </div>
+        }
 
-        <!-- Stock Status & Store Address Bar -->
+        <!-- In-Store Availability & Store Location Bar -->
         <div class="stock-delivery-bar store-location-bar">
           <div class="stock-dot-status">
-            <span class="green-dot"></span>
-            <span class="stock-text">In Stock ({{ currentProduct.totalStockLeft }} Left)</span>
+            <span class="green-dot" [class.out-dot]="currentProduct.hasTrackedStock && currentVariantStock === 0"></span>
+            <span class="stock-text" [class.out-text]="currentProduct.hasTrackedStock && currentVariantStock === 0">
+              @if (currentProduct.hasTrackedStock) {
+                {{ currentVariantStock === 0 ? 'Out of Stock' : ('In Stock (' + (currentVariantStock ?? currentProduct.totalStockLeft) + ' Left)') }}
+              } @else {
+                Available In-Store
+              }
+            </span>
           </div>
-          <span class="delivery-eta-text">📍 {{ currentProduct.storeName }} ({{ currentProduct.storeDistance }})</span>
+          <span class="delivery-eta-text">📍 {{ currentProduct.storeName }} · {{ currentProduct.storeCity }}</span>
         </div>
       </div>
 
@@ -220,9 +314,15 @@
         <div class="countdown-timer-box">
           <div class="timer-title-row">
             <span class="material-symbols-outlined timer-clock-icon">schedule</span>
-            <span class="timer-heading">Flash Deal Expires In</span>
+            <span class="timer-heading">{{ secondsLeft > 0 ? 'Flash Deal Expires In' : (currentProduct.hasExpiry === false ? 'Always Active Offer' : 'In-Store Offer Status') }}</span>
           </div>
+          @if (secondsLeft > 0) {
           <div class="timer-digits-row">
+            <div class="timer-unit">
+              <span class="unit-val">{{ getDays() }}</span>
+              <span class="unit-name">DAYS</span>
+            </div>
+            <span class="colon">:</span>
             <div class="timer-unit">
               <span class="unit-val">{{ getHrs() }}</span>
               <span class="unit-name">HRS</span>
@@ -238,19 +338,30 @@
               <span class="unit-name">SECS</span>
             </div>
           </div>
+          } @else {
+            <div class="offer-live-pill">
+              {{ currentProduct.hasExpiry === false ? 'Ongoing Offer · Without Time Limit' : 'Active Offline Store Deal' }}
+            </div>
+          }
         </div>
 
-        <!-- Urgent Stock Notice Box -->
+        <!-- Urgent Stock Notice Box (Shown only when stock is genuinely tracked) -->
+        @if (currentProduct.hasTrackedStock && currentProduct.totalStockLeft <= 10) {
         <div class="urgent-stock-box">
           <span class="urgent-icon">⚠️</span>
-          <span><strong>Only {{ currentProduct.totalStockLeft }} items left</strong> in store. Claim your coupon before stock runs out!</span>
+          @if (currentProduct.totalStockLeft > 0) {
+            <span><strong>Only {{ currentProduct.totalStockLeft }} items left</strong> in store. Claim your coupon before stock runs out!</span>
+          } @else {
+            <span><strong>Currently out of stock</strong> in store. Contact the store for upcoming restock.</span>
+          }
         </div>
+        }
 
         <!-- Primary Call to Action Buttons for In-Store Redemption -->
         <div class="cta-buttons-stack">
           <button class="btn-claim-coupon" (click)="claimCoupon()">
             <span class="material-symbols-outlined">confirmation_number</span>
-            <span>Claim In-Store Coupon</span>
+            <span>{{ currentProduct.hasExplicitCouponCode === false ? 'Get In-Store Offer Pass' : 'Claim In-Store Coupon' }}</span>
           </button>
           
           <button class="btn-store-directions" (click)="openDirections()">
@@ -259,7 +370,8 @@
           </button>
         </div>
 
-        <!-- Merchant Contact Actions (Call & WhatsApp) -->
+        <!-- Merchant Contact Actions (Shown when real phone exists) -->
+        @if (currentProduct.storePhone) {
         <div class="merchant-contact-row">
           <button class="btn-contact-store btn-call" (click)="callStore()">
             <span class="material-symbols-outlined">call</span> Call Store
@@ -268,6 +380,7 @@
             <span class="material-symbols-outlined">chat</span> WhatsApp
           </button>
         </div>
+        }
 
         <!-- In-Store Redemption Guide List -->
         <div class="usp-trust-list">
@@ -275,18 +388,19 @@
             <div class="usp-icon-circle"><span class="material-symbols-outlined">qr_code_2</span></div>
             <div class="usp-text-block">
               <strong>Redeem In-Store</strong>
-              <span>Show coupon code at billing counter</span>
+              <span>{{ currentProduct.hasExplicitCouponCode === false ? 'Show this offer at the billing counter' : 'Show coupon code at billing counter' }}</span>
             </div>
           </div>
 
           <div class="usp-item">
             <div class="usp-icon-circle"><span class="material-symbols-outlined">pin_drop</span></div>
             <div class="usp-text-block">
-              <strong>Nearby Store</strong>
+              <strong>Store Location</strong>
               <span>{{ currentProduct.storeAddress }}</span>
             </div>
           </div>
 
+          @if (currentProduct.hasTrackedStock) {
           <div class="usp-item">
             <div class="usp-icon-circle"><span class="material-symbols-outlined">inventory_2</span></div>
             <div class="usp-text-block">
@@ -294,6 +408,7 @@
               <span>{{ currentProduct.totalStockLeft }} units remaining</span>
             </div>
           </div>
+          }
 
           <div class="usp-item">
             <div class="usp-icon-circle"><span class="material-symbols-outlined">payments</span></div>
@@ -302,6 +417,21 @@
               <span>No online payment required</span>
             </div>
           </div>
+        </div>
+
+        <div class="buybox-store-footer">
+          <div class="buybox-store-meta">
+            <span class="material-symbols-outlined">verified_user</span>
+            <div>
+              <strong>{{ currentProduct.storeName }}</strong>
+              <span>{{ currentProduct.storeTimings || 'Walk-in inspection · Instant store billing' }}</span>
+            </div>
+          </div>
+          @if (currentProduct.sellerUserId) {
+            <a [routerLink]="['/store-details']" [queryParams]="{ sellerId: currentProduct.sellerUserId }" class="buybox-store-link">
+              Storefront &gt;
+            </a>
+          }
         </div>
       </div>
 
@@ -314,10 +444,12 @@
           <span class="material-symbols-outlined store-main-icon">storefront</span>
           <div>
             <h2 class="store-section-title">Offline Store & Redemption Center</h2>
-            <p class="store-section-subtitle">Visit this store in-person to inspect product & redeem your {{ currentProduct.discount }}% OFF discount coupon</p>
+            <p class="store-section-subtitle">Visit this store in-person to inspect the product &amp; avail {{ effectiveDiscount }}% OFF in-store</p>
           </div>
         </div>
-        <span class="verified-store-tag">✓ Verified Store Partner</span>
+        @if (currentProduct.storeVerified) {
+          <span class="verified-store-tag">✓ Verified Store Partner</span>
+        }
       </div>
 
       <div class="store-details-grid">
@@ -334,22 +466,27 @@
               </div>
             </div>
 
+            @if (currentProduct.storeTimings) {
             <div class="info-row-item">
               <span class="material-symbols-outlined info-icon">schedule</span>
               <div>
-                <strong>Store Timings & Open Hours</strong>
+                <strong>Store Timings &amp; Open Hours</strong>
                 <p>{{ currentProduct.storeTimings }}</p>
               </div>
             </div>
+            }
 
+            @if (currentProduct.storePhone) {
             <div class="info-row-item">
               <span class="material-symbols-outlined info-icon">phone</span>
               <div>
-                <strong>Store Contact & WhatsApp</strong>
+                <strong>Store Contact &amp; WhatsApp</strong>
                 <p>{{ currentProduct.storePhone }}</p>
               </div>
             </div>
+            }
 
+            @if (currentProduct.hasTrackedStock) {
             <div class="info-row-item">
               <span class="material-symbols-outlined info-icon">inventory</span>
               <div>
@@ -357,6 +494,7 @@
                 <p>{{ currentProduct.totalStockLeft }} Units available in store right now</p>
               </div>
             </div>
+            }
           </div>
 
           <!-- Store Action Buttons -->
@@ -364,12 +502,14 @@
             <button class="btn-store-act btn-primary-act" (click)="openDirections()">
               <span class="material-symbols-outlined">directions</span> Get Directions
             </button>
-            <button class="btn-store-act btn-outline-act" (click)="callStore()">
-              <span class="material-symbols-outlined">call</span> Call Store
-            </button>
-            <button class="btn-store-act btn-whatsapp-act" (click)="whatsappStore()">
-              <span class="material-symbols-outlined">chat</span> WhatsApp Inquiry
-            </button>
+            @if (currentProduct.storePhone) {
+              <button class="btn-store-act btn-outline-act" (click)="callStore()">
+                <span class="material-symbols-outlined">call</span> Call Store
+              </button>
+              <button class="btn-store-act btn-whatsapp-act" (click)="whatsappStore()">
+                <span class="material-symbols-outlined">chat</span> WhatsApp Inquiry
+              </button>
+            }
           </div>
         </div>
 
@@ -392,106 +532,106 @@
       </div>
     </div>
 
-    <!-- Feature Highlights Banner Row -->
+    <!-- Real Seller Deal Highlights (Shown only if highlights were provided on deal) -->
+    @if (featureHighlightCards.length > 0) {
     <div class="feature-highlights-row">
-      <div class="feature-card">
-        <span class="material-symbols-outlined feature-icon">skateboarding</span>
-        <div class="feature-text">
-          <strong>Lightweight</strong>
-          <span>Easy Running</span>
+      @for (feat of featureHighlightCards; track feat.title) {
+        <div class="feature-card">
+          <span class="material-symbols-outlined feature-icon">{{ feat.icon }}</span>
+          <div class="feature-text">
+            <strong>{{ feat.title }}</strong>
+            <span>{{ feat.subtitle }}</span>
+          </div>
         </div>
-      </div>
-
-      <div class="feature-card">
-        <span class="material-symbols-outlined feature-icon">air</span>
-        <div class="feature-text">
-          <strong>Breathable Mesh</strong>
-          <span>All-day Comfort</span>
-        </div>
-      </div>
-
-      <div class="feature-card">
-        <span class="material-symbols-outlined feature-icon">steps</span>
-        <div class="feature-text">
-          <strong>Durable Outsole</strong>
-          <span>Better Grip</span>
-        </div>
-      </div>
-
-      <div class="feature-card">
-        <span class="material-symbols-outlined feature-icon">fitness_center</span>
-        <div class="feature-text">
-          <strong>Suitable For</strong>
-          <span>Running, Gym, Daily Use</span>
-        </div>
-      </div>
+      }
     </div>
+    }
 
     <!-- Tabs Navigation Bar -->
-    <div class="product-tabs-navigation">
-      <button class="tab-btn" [class.active]="activeTab === 'overview'" (click)="activeTab = 'overview'">Deal Overview</button>
-      <button class="tab-btn" [class.active]="activeTab === 'specifications'" (click)="activeTab = 'specifications'">Product Specifications</button>
-      <button class="tab-btn" [class.active]="activeTab === 'reviews'" (click)="activeTab = 'reviews'">Store Reviews ({{ currentProduct.storeReviewsCount }})</button>
-      <button class="tab-btn" [class.active]="activeTab === 'similar'" (click)="activeTab = 'similar'">Nearby Deals</button>
+    <div id="product-details-tabs" class="product-tabs-navigation">
+      <button class="tab-btn" [class.active]="activeTab === 'overview'" (click)="activeTab = 'overview'">Product Details</button>
+      <button class="tab-btn" [class.active]="activeTab === 'specifications'" (click)="activeTab = 'specifications'">Specifications</button>
     </div>
 
     <!-- Tab Content & Bottom Section Grid -->
     <div class="tab-content-bottom-grid">
-      <!-- Left Column: About & Reviews -->
+      <!-- Left Column: Dynamic Active Tab Content -->
       <div class="content-left-block">
-        <div class="details-section-card">
-          <h3 class="section-card-title">About this In-Store Deal</h3>
-          <p class="product-description-paragraph">
-            {{ currentProduct.name }} offers lightweight comfort and reliable support for everyday activities. Claim this exclusive {{ currentProduct.discount }}% OFF coupon on FlashDeals and redeem it directly at {{ currentProduct.storeName }}.
-          </p>
+        @if (activeTab === 'overview') {
+          <div class="details-section-card">
+            <h3 class="section-card-title">About {{ displayProductTitle }}</h3>
+            <p class="product-description-paragraph">
+              {{ currentProduct.description || (currentProduct.name + ' is available with an exclusive ' + effectiveDiscount + '% OFF in-store deal at ' + currentProduct.storeName + '.') }}
+            </p>
+            @if (currentProduct.shortDescription && currentProduct.shortDescription !== currentProduct.description) {
+              <p class="product-description-paragraph" style="color: #475569; font-size: 13.5px;">
+                <strong>Highlights:</strong> {{ currentProduct.shortDescription }}
+              </p>
+            }
 
-          <ul class="feature-bullets-green">
-            <li><span class="material-symbols-outlined check-icon">check_circle</span> {{ currentProduct.discount }}% Flat Discount valid on in-store purchases</li>
-            <li><span class="material-symbols-outlined check-icon">check_circle</span> Show coupon code {{ currentProduct.couponCode }} at billing counter</li>
-            <li><span class="material-symbols-outlined check-icon">check_circle</span> Only {{ currentProduct.totalStockLeft }} units left in stock at store</li>
-            <li><span class="material-symbols-outlined check-icon">check_circle</span> Try &amp; inspect product in-person before purchasing</li>
-          </ul>
-        </div>
-      </div>
-
-      <!-- Right Column: Similar Local Deals Cards -->
-      <div class="content-right-block">
-        <div class="similar-deals-box">
-          <div class="similar-header-line">
-            <h3 class="section-card-title">Nearby Local Deals</h3>
-            <a routerLink="/explore" class="view-all-pink">View All &gt;</a>
+            <ul class="feature-bullets-green">
+              <li><span class="material-symbols-outlined check-icon">check_circle</span> {{ effectiveDiscount }}% Instant In-Store Discount on ₹{{ effectiveOriginalPrice | number:'1.0-0' }}</li>
+              <li>
+                <span class="material-symbols-outlined check-icon">check_circle</span>
+                {{ currentProduct.hasExplicitCouponCode === false ? 'Redeem directly at store billing counter (no coupon code required)' : ('Show coupon code ' + currentProduct.couponCode + ' at billing counter') }}
+              </li>
+              @if (currentProduct.availableSizes.length > 0) {
+                <li><span class="material-symbols-outlined check-icon">check_circle</span> Available {{ categoryVariantProfile.matrixColumnLabel }}s: {{ currentProduct.availableSizes.join(', ') }}</li>
+              }
+              @if (availableColors.length > 0) {
+                <li>
+                  <span class="material-symbols-outlined check-icon">check_circle</span>
+                  Available Colours:
+                  @for (c of availableColors; track c.name; let last = $last) {
+                    {{ c.name }}@if (c.availableSizes && c.availableSizes.length > 0) { ({{ c.availableSizes.join(', ') }}) }{{ last ? '' : ', ' }}
+                  }
+                </li>
+              }
+              <li><span class="material-symbols-outlined check-icon">check_circle</span> Inspect product in-person before purchasing</li>
+            </ul>
           </div>
-
-          <div class="similar-cards-grid-2col">
-            <!-- Similar Deal Item 1 -->
-            <div class="similar-card-item" [routerLink]="['/deal-details']" [queryParams]="{ id: 2 }">
-              <span class="similar-disc-badge">50% OFF</span>
-              <button class="similar-wish-btn" (click)="$event.stopPropagation()"><span class="material-symbols-outlined">favorite_border</span></button>
-              <img src="/adidas_shoe.png" alt="Adidas Ultraboost 22" class="sim-card-img">
-              <h4 class="sim-card-title">Adidas Ultraboost 22</h4>
-              <div class="sim-card-price-row">
-                <span class="sim-card-price">₹8,999</span>
-                <span class="sim-card-strike">₹17,999</span>
-              </div>
-              <span class="sim-card-rating">📍 Adidas Store (7 Left)</span>
+        } @else {
+          <div class="details-section-card">
+            <h3 class="section-card-title">Product Specifications</h3>
+            <div class="specs-kv-table">
+              <div class="specs-kv-row"><span>Brand</span><strong>{{ currentProduct.brand }}</strong></div>
+              <div class="specs-kv-row"><span>Category</span><strong>{{ currentProduct.category }}</strong></div>
+              @if (currentProduct.productCode) {
+                <div class="specs-kv-row"><span>Product Code</span><strong>{{ currentProduct.productCode }}</strong></div>
+              }
+              @for (sp of (currentProduct.specifications || []); track sp.key) {
+                <div class="specs-kv-row"><span>{{ sp.key }}</span><strong>{{ sp.value }}</strong></div>
+              }
+              @if (currentProduct.shortDescription) {
+                <div class="specs-kv-row"><span>Highlights</span><strong>{{ currentProduct.shortDescription }}</strong></div>
+              }
+              @if (currentProduct.description) {
+                <div class="specs-kv-row"><span>Description</span><strong>{{ currentProduct.description }}</strong></div>
+              }
+              <div class="specs-kv-row"><span>Offline Store</span><strong>{{ currentProduct.storeName }} ({{ currentProduct.storeCity }})</strong></div>
             </div>
 
-            <!-- Similar Deal Item 2 -->
-            <div class="similar-card-item" [routerLink]="['/deal-details']" [queryParams]="{ id: 3 }">
-              <span class="similar-disc-badge">60% OFF</span>
-              <button class="similar-wish-btn" (click)="$event.stopPropagation()"><span class="material-symbols-outlined">favorite_border</span></button>
-              <img src="/puma_shoe.png" alt="Puma Smashic v2" class="sim-card-img">
-              <h4 class="sim-card-title">Puma Smashic v2</h4>
-              <div class="sim-card-price-row">
-                <span class="sim-card-price">₹1,599</span>
-                <span class="sim-card-strike">₹3,999</span>
+            @if (activeVariants.length > 0) {
+              <h4 style="font-size: 14px; font-weight: 700; margin: 16px 0 8px;">Available Variants &amp; In-Store Pricing</h4>
+              <div class="specs-kv-table">
+                @for (v of activeVariants; track $index) {
+                  <div class="specs-kv-row">
+                    <span>{{ v.size || 'Standard' }} @if (v.color) { · {{ v.color }} }</span>
+                    <strong>
+                      ₹{{ (v.price ?? currentProduct.price) | number:'1.0-0' }}
+                      @if (currentProduct.hasTrackedStock && v.stock !== null && v.stock !== undefined) {
+                        ({{ v.stock > 0 ? v.stock + ' in stock' : 'Out of stock' }})
+                      }
+                    </strong>
+                  </div>
+                }
               </div>
-              <span class="sim-card-rating">📍 Puma Store (2 Left)</span>
-            </div>
+            }
           </div>
-        </div>
+        }
       </div>
     </div>
+    }
 
   </div>
 
@@ -501,30 +641,48 @@
       <button class="modal-close-btn" (click)="closeCouponModal()">✕</button>
 
       <div class="modal-header-icon">🎟️</div>
-      <h3 class="modal-title">In-Store Deal Coupon Claimed!</h3>
-      <p class="modal-subtitle">Show this coupon code at billing counter to get <strong>{{ currentProduct.discount }}% OFF</strong></p>
+      <h3 class="modal-title">{{ currentProduct.hasExplicitCouponCode === false ? 'In-Store Offer Ready!' : 'In-Store Deal Coupon Claimed!' }}</h3>
+      <p class="modal-subtitle">
+        @if (currentProduct.hasExplicitCouponCode === false) {
+          Visit <strong>{{ currentProduct.storeName }}</strong> to get <strong>{{ effectiveDiscount }}% OFF</strong> at billing
+        } @else {
+          Show this coupon code at billing counter to get <strong>{{ effectiveDiscount }}% OFF</strong>
+        }
+      </p>
 
+      @if (currentProduct.hasExplicitCouponCode !== false) {
       <div class="coupon-code-box">
         <span class="code-text">{{ currentProduct.couponCode }}</span>
         <button class="btn-copy-code" (click)="copyCouponCode()">
           {{ codeCopied ? 'Copied ✓' : 'Copy Code' }}
         </button>
       </div>
+      } @else {
+      <div class="coupon-code-box" style="justify-content: center;">
+        <span class="code-text" style="font-size: 15px;">DIRECT IN-STORE DISCOUNT · NO CODE NEEDED</span>
+      </div>
+      }
 
       <div class="modal-store-info">
         <div class="store-mini-badge">🏬 {{ currentProduct.storeName }}</div>
+        @if (selectedColor || selectedSize) {
+          <p class="store-mini-addr">🏷️ Selected Variant: @if (selectedColor) { Colour: <strong>{{ selectedColor }}</strong> } @if (selectedColor && selectedSize) { · } @if (selectedSize) { {{ categoryVariantProfile.matrixColumnLabel }}: <strong>{{ selectedSize }}</strong> }</p>
+        }
         <p class="store-mini-addr">📍 {{ currentProduct.storeAddress }}</p>
-        <p class="store-mini-timing">🕒 Open Today: {{ currentProduct.storeTimings }}</p>
-        <p class="store-mini-stock">🔥 Remaining Stock: {{ currentProduct.totalStockLeft }} units</p>
+        @if (currentProduct.storeTimings) {
+          <p class="store-mini-timing">🕒 Open Timings: {{ currentProduct.storeTimings }}</p>
+        }
       </div>
 
       <div class="modal-action-buttons">
         <button class="btn-modal-action btn-dir" (click)="openDirections()">
           📍 Get Directions
         </button>
-        <button class="btn-modal-action btn-wa" (click)="whatsappStore()">
-          💬 WhatsApp Store
-        </button>
+        @if (currentProduct.storePhone) {
+          <button class="btn-modal-action btn-wa" (click)="whatsappStore()">
+            💬 WhatsApp Store
+          </button>
+        }
       </div>
     </div>
   </div>
@@ -532,8 +690,8 @@
   <!-- Sticky Mobile Bottom Bar -->
   <div class="sticky-mobile-buy-bar">
     <div class="mobile-price-block">
-      <span class="mobile-price">₹{{ currentProduct.price | number:'1.0-0' }}</span>
-      <span class="mobile-discount">{{ currentProduct.discount }}% OFF</span>
+      <span class="mobile-price">₹{{ effectivePrice | number:'1.0-0' }}</span>
+      <span class="mobile-discount">{{ effectiveDiscount }}% OFF</span>
     </div>
     <div class="mobile-btn-group">
       <button class="btn-mobile-cart" (click)="claimCoupon()">🎟️ Claim Coupon</button>

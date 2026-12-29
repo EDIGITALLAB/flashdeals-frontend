@@ -5,6 +5,7 @@ export interface AlertNotification {
   timeString: string;
   icon: string;
   colorClass: string;
-  routeLink: string;
+  isRead?: boolean;
+  routeLink: string | string[];
   queryParams?: any;
 }

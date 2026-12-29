@@ -1,9 +1,26 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { catchError, forkJoin, of } from 'rxjs';
 import { Navbar } from '../../components/navbar/navbar';
 import { MainSidebar } from '../../components/main-sidebar/main-sidebar';
+import { SkeletonLoaderComponent } from '../../components/skeleton-loader/skeleton-loader';
+import { AuthService, SellerStorefrontResponse } from '../../services/auth.service';
+import {
+  buildGoogleMapsEmbedUrl,
+  extractPinFriendlyAddress,
+  openGoogleMapsDirections,
+  resolveMapEmbedQuery,
+} from '../../utils/map-url.util';
+import { buildDealLinkSegments } from '../../utils/deal-url.util';
+import {
+  BackendCategory,
+  BackendDeal,
+  BackendProduct,
+  BackendStore,
+  DealService,
+} from '../../services/deal.service';
 
 export interface StoreDeal {
   id: number;
@@ -40,17 +57,26 @@ export interface StoreDetailData {
   lat: number;
   lng: number;
   deals: StoreDeal[];
+  googleMapsQuery?: string;
+  directionsUrl?: string;
 }
 
 @Component({
   selector: 'app-store-details',
   standalone: true,
-  imports: [CommonModule, RouterLink, Navbar, MainSidebar],
+  imports: [CommonModule, RouterLink, Navbar, MainSidebar, SkeletonLoaderComponent],
   templateUrl: './store-details.html',
   styleUrl: './store-details.css'
 })
 export class StoreDetails implements OnInit {
+  readonly authService = inject(AuthService);
+  private dealService = inject(DealService);
+  private cdr = inject(ChangeDetectorRef);
+
   storeId: number = 1;
+  sellerUserId: number | null = null;
+  isLoading: boolean = true;
+  notFoundMessage: string = '';
   currentStore!: StoreDetailData;
   mapEmbedUrl: SafeResourceUrl | null = null;
   activeTab: string = 'deals'; // 'deals', 'about', 'reviews'
@@ -393,12 +419,226 @@ export class StoreDetails implements OnInit {
     private sanitizer: DomSanitizer
   ) {}
 
+  get isOwnSellerStorefront(): boolean {
+    return (
+      this.authService.isSeller() &&
+      this.sellerUserId !== null &&
+      this.authService.portalUser()?.userId === this.sellerUserId
+    );
+  }
+
   ngOnInit() {
     this.route.queryParams.subscribe(params => {
-      const id = params['id'] ? parseInt(params['id']) : 1;
-      this.storeId = id;
-      this.loadStoreData(id);
+      const sellerIdRaw = params['sellerId'];
+      const storeIdRaw = params['id'];
+      const parsedSellerId = sellerIdRaw ? Number(sellerIdRaw) : NaN;
+      const parsedStoreId = storeIdRaw ? Number(storeIdRaw) : NaN;
+
+      if (!Number.isNaN(parsedSellerId) && parsedSellerId > 0) {
+        this.sellerUserId = parsedSellerId;
+        this.loadSellerStorefront(parsedSellerId);
+      } else {
+        this.sellerUserId = null;
+        this.storeId = !Number.isNaN(parsedStoreId) && parsedStoreId > 0 ? parsedStoreId : 1;
+        this.loadBackendStore(this.storeId);
+      }
     });
+  }
+
+  private loadSellerStorefront(sellerUserId: number) {
+    this.isLoading = true;
+    this.notFoundMessage = '';
+    this.cdr.detectChanges();
+
+    forkJoin({
+      storefront: this.authService.getSellerStorefront(sellerUserId).pipe(catchError(() => of(null))),
+      dealsPage: this.dealService
+        .getDealsPaged({ sellerUserId, dealStatus: 'ACTIVE', size: 24 })
+        .pipe(catchError(() => of({ content: [] as BackendDeal[] }))),
+      products: this.dealService.getProducts().pipe(catchError(() => of([] as BackendProduct[]))),
+      categories: this.dealService.getCategories().pipe(catchError(() => of([] as BackendCategory[]))),
+    }).subscribe(({ storefront, dealsPage, products, categories }) => {
+      const deals = dealsPage?.content || [];
+      if (!storefront) {
+        this.isLoading = false;
+        this.notFoundMessage = 'Seller storefront could not be loaded or is not approved yet.';
+        this.cdr.detectChanges();
+        return;
+      }
+
+      const mappedDeals = this.mapDeals(deals, products, categories);
+      this.currentStore = this.mapSellerStorefront(storefront, mappedDeals);
+      this.updateMapFromQuery(
+        this.currentStore.googleMapsQuery ||
+          `${this.currentStore.name}, ${this.currentStore.address}, ${this.currentStore.city}`
+      );
+      this.isLoading = false;
+      this.cdr.detectChanges();
+    });
+  }
+
+  private loadBackendStore(id: number) {
+    this.isLoading = true;
+    this.notFoundMessage = '';
+    this.cdr.detectChanges();
+
+    forkJoin({
+      store: this.dealService.getStoreById(id).pipe(catchError(() => of(null))),
+      dealsPage: this.dealService
+        .getDealsPaged({ storeId: id, dealStatus: 'ACTIVE', size: 24 })
+        .pipe(catchError(() => of({ content: [] as BackendDeal[] }))),
+      products: this.dealService.getProducts().pipe(catchError(() => of([] as BackendProduct[]))),
+      categories: this.dealService.getCategories().pipe(catchError(() => of([] as BackendCategory[]))),
+    }).subscribe(({ store, dealsPage, products, categories }) => {
+      const mappedDeals = this.mapDeals(dealsPage?.content || [], products, categories);
+      if (store) {
+        this.currentStore = this.mapBackendStore(store, mappedDeals);
+        this.updateMapFromQuery(`${this.currentStore.name}, ${this.currentStore.city}`);
+      } else {
+        this.loadStoreData(id);
+      }
+      this.isLoading = false;
+      this.cdr.detectChanges();
+    });
+  }
+
+  private mapDeals(
+    deals: BackendDeal[],
+    products: BackendProduct[],
+    categories: BackendCategory[]
+  ): StoreDeal[] {
+    const prodMap = new Map(products.map((p) => [p.productId, p]));
+    const catMap = new Map(categories.map((c) => [c.categoryId, c.categoryName]));
+
+    return deals.map((deal) => {
+      const product = prodMap.get(deal.productId);
+      const categoryName =
+        (product?.categoryId ? catMap.get(product.categoryId) : null) || 'Partner Deal';
+      const orig = Number(deal.originalPrice || 0);
+      const disc = Number(deal.discountedPrice || 0);
+      const pct =
+        deal.discountPercentage != null
+          ? Math.round(Number(deal.discountPercentage))
+          : orig > 0 && disc < orig
+            ? Math.round(((orig - disc) / orig) * 100)
+            : 0;
+
+      return {
+        id: deal.dealId,
+        title: deal.dealTitle,
+        category: categoryName,
+        originalPrice: orig,
+        discountPrice: disc,
+        discountPercent: pct > 0 ? `${pct}% OFF` : 'SPECIAL DEAL',
+        couponCode: deal.couponCode || `FLASH-${deal.dealId}`,
+        expiresIn: this.formatRemainingTime(deal.endDate),
+        image: deal.dealImageUrl || product?.productImage || 'smartwatch_deal.jpg',
+        unitsLeft: 10,
+      };
+    });
+  }
+
+  private mapSellerStorefront(
+    sf: SellerStorefrontResponse,
+    deals: StoreDeal[]
+  ): StoreDetailData {
+    const cityLabel = sf.city || sf.state || 'Online & India';
+    const addressLabel =
+      sf.address ||
+      [sf.city, sf.state, sf.pincode].filter(Boolean).join(', ') ||
+      'Verified FlashDeals Partner Store';
+
+    const mapQuery = resolveMapEmbedQuery(sf.googleMapsUrl, [
+      extractPinFriendlyAddress(sf.address),
+      sf.city,
+      sf.state,
+      sf.pincode,
+      'India',
+    ]);
+
+    return {
+      id: sf.storeId || sf.sellerId,
+      name: sf.businessName || 'Partner Store',
+      category: sf.storeCategory || `${sf.storeType || 'Online & Offline'} Partner`,
+      rating: 4.8,
+      reviewsCount: Math.max(deals.length * 12, 18),
+      distance: sf.storeType === 'ONLINE' ? 'Online Storefront' : cityLabel,
+      address: addressLabel,
+      locality: sf.city || 'India',
+      city: sf.state || cityLabel,
+      pincode: sf.pincode || '',
+      phone: sf.customerContact || '+91 98765 00000',
+      openTimings: sf.timings || '10:00 AM - 09:30 PM',
+      workingDays: 'Mon - Sun',
+      verified: sf.verified,
+      coverImage: '',
+      logoImage: sf.storePhotoUrl || deals[0]?.image || '/default-avatar.svg',
+      description: `${sf.businessName} is a verified seller storefront on FlashDeals offering genuine products and active discounts in ${cityLabel}.`,
+      amenities: [
+        'Verified Seller Storefront',
+        sf.storeType === 'ONLINE' ? 'Online Deal Orders' : 'In-Store & Coupon Redemption',
+        '100% Genuine Products',
+        'Instant Deal Access',
+      ],
+      lat: 12.9716,
+      lng: 77.5946,
+      deals,
+      googleMapsQuery: mapQuery,
+      directionsUrl: sf.googleMapsUrl || undefined,
+    };
+  }
+
+  private mapBackendStore(store: BackendStore, deals: StoreDeal[]): StoreDetailData {
+    const cityLabel = store.city || store.state || 'Bengaluru';
+    const mapQuery = resolveMapEmbedQuery(null, [store.city, store.state, 'India']);
+    return {
+      id: store.storeId,
+      name: store.storeName,
+      category: store.description || store.storeType || 'Partner Store',
+      rating: 4.7,
+      reviewsCount: Math.max(deals.length * 14, 24),
+      distance: cityLabel,
+      address: [store.city, store.state].filter(Boolean).join(', ') || 'Official Partner Store',
+      locality: store.city || 'Partner Store',
+      city: store.state || cityLabel,
+      pincode: '',
+      phone: store.supportPhone || '+91 98765 00000',
+      openTimings: '10:00 AM - 09:30 PM',
+      workingDays: 'Mon - Sun',
+      verified: Boolean(store.verified ?? true),
+      coverImage: '',
+      logoImage: store.logoUrl || deals[0]?.image || 'adidas_shoe.png',
+      description:
+        store.description ||
+        `Official ${store.storeName} partner storefront on FlashDeals featuring verified active deals.`,
+      amenities: [
+        'Verified Partner Store',
+        store.storeType === 'ONLINE' ? 'Online Partner' : 'Offline Store Partner',
+        '100% Genuine Deals',
+      ],
+      lat: 12.9716,
+      lng: 77.5946,
+      deals,
+      googleMapsQuery: mapQuery,
+    };
+  }
+
+  private formatRemainingTime(endDateStr: string | null | undefined): string {
+    if (!endDateStr) return 'No Expiry (Ongoing)';
+    const diffMs = new Date(endDateStr).getTime() - Date.now();
+    if (Number.isNaN(diffMs) || diffMs <= 0) return 'Ending Soon';
+    const totalHours = Math.floor(diffMs / (1000 * 60 * 60));
+    if (totalHours >= 24) {
+      const days = Math.floor(totalHours / 24);
+      const remHrs = totalHours % 24;
+      return `${days}d ${remHrs}h left`;
+    }
+    const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+    return `${totalHours}h : ${mins}m left`;
+  }
+
+  private updateMapFromQuery(query: string) {
+    this.mapEmbedUrl = buildGoogleMapsEmbedUrl(this.sanitizer, query);
   }
 
   loadStoreData(id: number) {
@@ -412,9 +652,15 @@ export class StoreDetails implements OnInit {
     this.mapEmbedUrl = this.sanitizer.bypassSecurityTrustResourceUrl(embedUrl);
   }
 
+  dealRoute(id: number, title?: string | null): string[] {
+    return buildDealLinkSegments(id, title);
+  }
+
   openDirections() {
-    const query = encodeURIComponent(`${this.currentStore.name}, ${this.currentStore.address}`);
-    window.open(`https://www.google.com/maps/search/?api=1&query=${query}`, '_blank');
+    openGoogleMapsDirections(
+      this.currentStore.directionsUrl,
+      this.currentStore.googleMapsQuery || `${this.currentStore.name}, ${this.currentStore.address}`
+    );
   }
 
   callStore() {

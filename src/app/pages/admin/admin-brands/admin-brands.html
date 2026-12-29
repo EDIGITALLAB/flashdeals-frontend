@@ -1,107 +1,179 @@
-<div class="page-container">
-        <div class="page-header">
-          <div>
-            <h1 class="page-title">Brand Management</h1>
-            <p class="page-subtitle">Manage brands, their details and status</p>
-          </div>
+<div class="page-container fixed-table-layout">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Brand Management</h1>
+      <p class="page-subtitle">Manage brands, their details and status</p>
+    </div>
 
-          <button class="btn btn-primary" (click)="showAddBrandModal = true">+ Add Brand</button>
-        </div>
+    <button class="btn btn-primary" (click)="openAddModal()">+ Add Brand</button>
+  </div>
 
-        <!-- Filter Bar -->
-        <div class="card filter-card">
-          <div class="filter-inputs">
-            <div class="search-input-wrapper">
-              <span>🔍</span>
-              <input type="text" placeholder="Search by brand name..." [(ngModel)]="searchQuery" />
-            </div>
-
-            <select class="form-control select-filter">
-              <option>All Status</option>
-              <option>Active</option>
-              <option>Inactive</option>
-            </select>
-
-            <select class="form-control select-filter">
-              <option>All Categories</option>
-              <option>Electronics</option>
-              <option>Fashion</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Brands Table Card -->
-        <div class="card table-card">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Brand</th>
-                <th>Category</th>
-                <th>Status</th>
-                <th>Featured</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let b of filteredBrands; let i = index">
-                <td>
-                  <div class="brand-cell">
-                    <img [src]="b.logo" [alt]="b.name" class="brand-logo-img" />
-                    <span class="brand-name-txt">{{b.name}}</span>
-                  </div>
-                </td>
-                <td>{{b.category}}</td>
-                <td><span class="badge badge-success">{{b.status}}</span></td>
-                <td>
-                  <label class="switch">
-                    <input type="checkbox" [checked]="b.featured" (change)="toggleFeatured(b)" />
-                    <span class="slider round"></span>
-                  </label>
-                </td>
-                <td>
-                  <div class="action-btns">
-                    <button class="icon-action-btn" title="Edit">✏️</button>
-                    <button class="icon-action-btn delete" (click)="deleteBrand(i)" title="Delete">🗑️</button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          <div class="table-footer">
-            <span class="table-info">Showing 1 - {{filteredBrands.length}} of {{brands.length}} brands</span>
-            <div class="pagination">
-              <button class="page-btn">‹</button>
-              <button class="page-btn active">1</button>
-              <button class="page-btn">›</button>
-            </div>
+  <!-- Filter Bar -->
+  <div class="card filter-card">
+    <div class="filter-inputs">
+      <div class="search-input-wrapper">
+        <span>🔍</span>
+        <input
+          type="text"
+          placeholder="Search by brand name..."
+          [(ngModel)]="searchQuery"
+          (ngModelChange)="onSearchInput()"
+        />
       </div>
+
+      <select
+        class="form-control select-filter"
+        [(ngModel)]="statusFilter"
+        (ngModelChange)="onFilterChange()"
+      >
+        <option value="All Status">All Status</option>
+        <option value="ACTIVE">Active</option>
+        <option value="INACTIVE">Inactive</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Brands Table Card -->
+  <div class="card table-card fixed-table-card">
+    <div *ngIf="isTableLoading" class="table-loading-bar"></div>
+
+    <div class="table-scroll-area">
+      <app-skeleton-loader
+        *ngIf="isLoading || isTableLoading"
+        variant="table"
+        [rows]="pageSize > 6 ? 6 : pageSize"
+        [columns]="6"
+        [hasAvatar]="true"
+      ></app-skeleton-loader>
+
+      <table class="data-table" *ngIf="!isLoading && !isTableLoading">
+      <thead>
+        <tr>
+          <th>Brand</th>
+          <th>Website</th>
+          <th>Priority</th>
+          <th>Status</th>
+          <th>Verified</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let b of brands">
+          <td>
+            <div class="brand-cell">
+              <img *ngIf="b.logoUrl" [src]="b.logoUrl" [alt]="b.brandName" class="brand-logo-img" />
+              <span *ngIf="!b.logoUrl" class="brand-logo-placeholder" style="width: 34px; height: 34px; border-radius: 8px; background: #fff0f3; color: #ff3f6c; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px;">
+                {{ b.brandName.charAt(0).toUpperCase() }}
+              </span>
+              <span class="brand-name-txt">{{ b.brandName }}</span>
+            </div>
+          </td>
+          <td>{{ b.website || '—' }}</td>
+          <td class="font-semibold">{{ b.priority ?? 0 }}</td>
+          <td>
+            <span
+              class="badge"
+              [class.badge-success]="b.status === 'ACTIVE'"
+              [style.background]="b.status !== 'ACTIVE' ? '#f1f5f9' : ''"
+              [style.color]="b.status !== 'ACTIVE' ? '#64748b' : ''"
+            >
+              {{ b.status }}
+            </span>
+          </td>
+          <td>
+            <label class="switch">
+              <input type="checkbox" [checked]="!!b.verified" (change)="toggleVerified(b)" />
+              <span class="slider round"></span>
+            </label>
+          </td>
+          <td>
+            <div class="action-btns">
+              <button class="icon-action-btn" (click)="openEditModal(b)" title="Edit">✏️</button>
+              <button class="icon-action-btn delete" (click)="deleteBrand(b)" title="Delete">🗑️</button>
+            </div>
+          </td>
+        </tr>
+        <tr *ngIf="brands.length === 0">
+          <td colspan="6" style="text-align: center; color: #7e818c; padding: 24px;">
+            No brands found.
+          </td>
+        </tr>
+      </tbody>
+      </table>
+    </div>
+
+    <app-pagination-bar
+      *ngIf="!isLoading"
+      [page]="currentPage"
+      [size]="pageSize"
+      [totalElements]="totalElements"
+      [totalPages]="totalPages"
+      itemLabel="brands"
+      (pageChange)="onPageChange($event)"
+    ></app-pagination-bar>
+  </div>
+</div>
 
 <!-- Modal -->
 <div class="modal-backdrop" *ngIf="showAddBrandModal">
   <div class="modal-card">
     <div class="modal-header">
-      <h3>Add New Brand</h3>
-      <button class="modal-close" (click)="showAddBrandModal = false">×</button>
+      <h3>{{ editingBrandId !== null ? 'Edit Brand' : 'Add New Brand' }}</h3>
+      <button class="modal-close" (click)="closeModal()">×</button>
     </div>
     <div class="modal-body">
       <div class="form-group">
         <label class="form-label">Brand Name</label>
-        <input type="text" class="form-control" placeholder="e.g. Puma" [(ngModel)]="newBrandName" />
+        <input
+          type="text"
+          class="form-control"
+          placeholder="e.g. Puma"
+          [(ngModel)]="newBrandName"
+          (input)="onBrandNameInput($event)"
+        />
       </div>
       <div class="form-group mt-3">
-        <label class="form-label">Category</label>
-        <select class="form-control" [(ngModel)]="newCategory">
-          <option>Electronics</option>
-          <option>Fashion</option>
-          <option>Home & Living</option>
-          <option>Beauty</option>
-        </select>
+        <label class="form-label">Website URL</label>
+        <input type="text" class="form-control" placeholder="https://example.com" [(ngModel)]="newWebsite" />
+      </div>
+      <div class="form-group mt-3">
+        <label class="form-label">Logo URL</label>
+        <input type="text" class="form-control" placeholder="https://..." [(ngModel)]="newLogoUrl" />
+      </div>
+      <div class="form-group mt-3" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div>
+          <label class="form-label">Priority</label>
+          <input type="number" class="form-control" min="0" [(ngModel)]="newPriority" />
+        </div>
+        <div>
+          <label class="form-label">Status</label>
+          <select class="form-control" [(ngModel)]="newStatus">
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group mt-3">
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; color: #334155;">
+          <input type="checkbox" [(ngModel)]="newVerified" />
+          <span>Mark brand as verified</span>
+        </label>
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-outline" (click)="showAddBrandModal = false">Cancel</button>
-      <button class="btn btn-primary" (click)="addBrand()">Save Brand</button>
+      <button class="btn btn-outline" (click)="closeModal()">Cancel</button>
+      <button class="btn btn-primary" (click)="saveBrand()" [disabled]="isSaving || !newBrandName.trim()">
+        {{ isSaving ? 'Saving...' : 'Save Brand' }}
+      </button>
     </div>
   </div>
 </div>
+
+<app-confirm-delete-modal
+  [isOpen]="pendingDeleteBrand !== null"
+  title="Delete Brand"
+  [itemName]="pendingDeleteBrand?.brandName || ''"
+  [isDeleting]="isDeleting"
+  (confirmed)="confirmDeleteBrand()"
+  (cancelled)="cancelDeleteBrand()"
+></app-confirm-delete-modal>

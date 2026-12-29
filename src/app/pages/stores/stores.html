@@ -13,16 +13,16 @@
         <div class="stores-hero-banner">
           <div class="banner-content-text">
             <div class="hero-badge">🏬 Verified Store Partner Directory</div>
-            <h1 class="hero-title">Popular Offline Partner Stores</h1>
+            <h1 class="hero-title">Verified Partner Stores</h1>
             <p class="hero-subtitle">
-              Browse top-rated local shops in <strong>Bengaluru</strong>. Visit in-person to inspect products, talk to store owners & redeem exclusive <strong>FlashDeals</strong> in-store discount coupons!
+              Browse top-rated verified shops in <strong>{{ activeCityName || 'All Cities' }}</strong>. Discover live offers from trusted sellers and explore store deals!
             </p>
           </div>
 
           <div class="hero-stats-row">
             <div class="stat-pill">
-              <span class="stat-num">500+</span>
-              <span class="stat-label">Verified Local Shops</span>
+              <span class="stat-num">{{ allStores.length }}</span>
+              <span class="stat-label">{{ activeCityName ? ('Stores in ' + activeCityName) : 'Verified Stores' }}</span>
             </div>
             <div class="stat-pill">
               <span class="stat-num">100%</span>
@@ -69,13 +69,20 @@
           </h2>
         </div>
 
+        @if (isLoading) {
+          <app-skeleton-loader variant="explore-grid" [rows]="6"></app-skeleton-loader>
+        } @else {
         <div class="stores-cards-grid" *ngIf="filteredStores.length > 0">
           @for (store of filteredStores; track store.id) {
-            <div class="store-card" [routerLink]="['/store-details']" [queryParams]="{ id: store.id }">
+            <div class="store-card" [routerLink]="['/explore']" [queryParams]="{ storeId: store.id }">
               <!-- Top Row: Logo & Basic Info -->
               <div class="card-top-info">
                 <div class="store-logo-box">
-                  <img [src]="store.image" [alt]="store.name" class="store-logo-img" />
+                  @if (store.image) {
+                    <img [src]="store.image" [alt]="store.name" class="store-logo-img" />
+                  } @else {
+                    <span class="material-symbols-outlined" style="font-size: 32px; color: #64748b;">storefront</span>
+                  }
                 </div>
                 <div class="store-main-meta">
                   <div class="title-verified-row">
@@ -83,22 +90,18 @@
                     <span class="verified-badge-icon" *ngIf="store.verified" title="Verified Store Partner">✓</span>
                   </div>
                   <span class="category-badge">{{ store.category }}</span>
-                  <div class="rating-reviews-row">
-                    <span class="green-star-badge">★ {{ store.rating }}</span>
-                    <span class="reviews-text">({{ store.reviewsCount }} ratings)</span>
-                  </div>
                 </div>
               </div>
 
-              <!-- Store Details List (Address & Timings) -->
+              <!-- Store Details List -->
               <div class="store-meta-details">
                 <div class="meta-item">
                   <span class="material-symbols-outlined item-icon">location_on</span>
-                  <span class="item-text">{{ store.address }}</span>
+                  <span class="item-text">{{ store.locality }}</span>
                 </div>
                 <div class="meta-item">
-                  <span class="material-symbols-outlined item-icon">schedule</span>
-                  <span class="item-text">Open Today: {{ store.openTimings }}</span>
+                  <span class="material-symbols-outlined item-icon">storefront</span>
+                  <span class="item-text">{{ store.address }}</span>
                 </div>
               </div>
 
@@ -110,9 +113,11 @@
                 </div>
 
                 <div class="footer-btn-group">
-                  <button class="btn-store-action btn-call" (click)="callStore(store.phone, $event)" title="Call Store">
-                    <span class="material-symbols-outlined">call</span> Call
-                  </button>
+                  @if (store.phone) {
+                    <button class="btn-store-action btn-call" (click)="callStore(store.phone, $event)" title="Call Store">
+                      <span class="material-symbols-outlined">call</span> Call
+                    </button>
+                  }
                   <button class="btn-store-action btn-directions" (click)="openDirections(store, $event)" title="Get Google Map Directions">
                     <span class="material-symbols-outlined">near_me</span> Directions
                   </button>
@@ -125,10 +130,22 @@
         <!-- No Results State -->
         <div class="no-stores-found" *ngIf="filteredStores.length === 0">
           <div class="empty-icon">🏪</div>
-          <h3>No Partner Stores Found</h3>
-          <p>Try searching with a different category or store name.</p>
-          <button class="btn-reset-filters" (click)="selectedCategory = 'All'; searchQuery = ''">Reset Filters</button>
+          <h3>{{ activeCityName ? ('No Stores Found in ' + activeCityName) : 'No Partner Stores Found' }}</h3>
+          <p>
+            @if (activeCityName) {
+              No verified partner stores are currently listed in {{ activeCityName }}. View all partner stores or reset filters.
+            } @else {
+              Try searching with a different category or store name.
+            }
+          </p>
+          <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+            @if (activeCityName) {
+              <button class="btn-reset-filters" (click)="showAllCities()">View All Partner Stores</button>
+            }
+            <button class="btn-reset-filters" (click)="selectedCategory = 'All'; searchQuery = ''">Reset Filters</button>
+          </div>
         </div>
+        }
 
       </main>
     </div>

@@ -1,0 +1,373 @@
+<div class="page-container fixed-table-layout">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Seller Approvals</h1>
+      <p class="page-subtitle">Review store applications, verify details and approve or reject sellers</p>
+    </div>
+  </div>
+
+  <!-- Status Tabs & Search -->
+  <div class="toolbar-bar">
+    <div class="segmented-tabs">
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeStatus === 'PENDING'"
+        (click)="switchTab('PENDING')"
+      >
+        <span class="tab-dot pending"></span>
+        <span>Pending</span>
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeStatus === 'APPROVED'"
+        (click)="switchTab('APPROVED')"
+      >
+        <span class="tab-dot approved"></span>
+        <span>Approved</span>
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeStatus === 'REJECTED'"
+        (click)="switchTab('REJECTED')"
+      >
+        <span class="tab-dot rejected"></span>
+        <span>Rejected</span>
+      </button>
+    </div>
+
+    <div class="search-box-wrap">
+      <svg class="search-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+      <input
+        type="text"
+        placeholder="Search by store name, owner, mobile, city or GST..."
+        [(ngModel)]="searchQuery"
+        (ngModelChange)="onSearchInput()"
+      />
+    </div>
+  </div>
+
+  <!-- Sellers Table -->
+  <div class="card table-card fixed-table-card">
+    <div *ngIf="isTableLoading" class="table-loading-bar"></div>
+
+    <div class="table-scroll-area">
+      <app-skeleton-loader
+        *ngIf="isLoading || isTableLoading"
+        variant="table"
+        [rows]="pageSize > 6 ? 6 : pageSize"
+        [columns]="activeStatus === 'APPROVED' ? 9 : 7"
+        [hasAvatar]="false"
+      ></app-skeleton-loader>
+
+      <table class="data-table" *ngIf="!isLoading && !isTableLoading">
+      <thead>
+        <tr>
+          <th>Seller ID</th>
+          <th>Store / Business</th>
+          <th>Owner Details</th>
+          <th>Store Type</th>
+          <th>City / Pincode</th>
+          <th>Status</th>
+          <th>Applied On</th>
+          <th *ngIf="activeStatus === 'APPROVED'">Approved On</th>
+          <th *ngIf="activeStatus === 'APPROVED'">Listed Products</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let s of filteredSellers">
+          <td class="font-semibold">#{{s.sellerId}}</td>
+          <td>
+            <div class="font-semibold">{{s.businessName}}</div>
+            <div class="sub-text" *ngIf="s.gstNumber">GST: {{s.gstNumber}}</div>
+          </td>
+          <td>
+            <div class="font-semibold">{{s.ownerName}}</div>
+            <div class="sub-text">{{s.ownerMobile}} • {{s.ownerEmail}}</div>
+          </td>
+          <td><span class="type-pill">{{s.storeType}}</span></td>
+          <td>{{s.city || '—'}}{{s.pincode ? ' - ' + s.pincode : ''}}</td>
+          <td>
+            <span
+              class="badge"
+              [class.badge-warning]="s.approvalStatus === 'PENDING'"
+              [class.badge-success]="s.approvalStatus === 'APPROVED' && s.accountStatus === 'ACTIVE' && !s.accountDeleted"
+              [class.badge-danger]="s.approvalStatus === 'REJECTED' || s.accountDeleted || s.accountStatus !== 'ACTIVE'"
+            >
+              {{ s.accountDeleted ? 'DELETED' : (s.approvalStatus === 'APPROVED' && s.accountStatus !== 'ACTIVE' ? s.accountStatus : s.approvalStatus) }}
+            </span>
+            <div
+              *ngIf="s.accountStatus !== 'ACTIVE' && s.accountStatusReason"
+              class="sub-text"
+              style="color: #b91c1c; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+              [title]="s.accountStatusReason"
+            >
+              Reason: {{ s.accountStatusReason }}
+            </div>
+          </td>
+          <td>{{s.createdDate ? (s.createdDate | date:'dd MMM yyyy') : '—'}}</td>
+          <td *ngIf="activeStatus === 'APPROVED'" class="font-semibold" style="color: #15803d;">
+            {{s.approvedDate ? (s.approvedDate | date:'dd MMM yyyy, hh:mm a') : '—'}}
+          </td>
+          <td *ngIf="activeStatus === 'APPROVED'">
+            <span class="type-pill" style="background: #fff0f3; color: #be123c; font-weight: 700;">
+              {{s.dealCount}} {{s.dealCount === 1 ? 'Product' : 'Products'}}
+            </span>
+          </td>
+          <td>
+            <div class="action-btns">
+              <button type="button" class="btn-sm btn-view" (click)="openDetails(s)">View</button>
+              <a
+                *ngIf="s.approvalStatus === 'APPROVED'"
+                [routerLink]="['/admin/seller-inventory']"
+                [queryParams]="{ sellerUserId: s.userId }"
+                class="btn-sm btn-view"
+                style="text-decoration: none; display: inline-flex; align-items: center; color: #ff3f6c; border-color: #fecdd3; background: #fff1f2;"
+              >
+                View Products
+              </a>
+              <button
+                *ngIf="s.approvalStatus === 'APPROVED' && !s.accountDeleted && s.accountStatus === 'ACTIVE'"
+                type="button"
+                class="btn-sm btn-reject"
+                (click)="openSuspendModal(s)"
+                [disabled]="isProcessing"
+              >
+                Suspend
+              </button>
+              <button
+                *ngIf="s.approvalStatus === 'APPROVED' && !s.accountDeleted && s.accountStatus !== 'ACTIVE'"
+                type="button"
+                class="btn-sm btn-approve"
+                (click)="reactivateSeller(s)"
+                [disabled]="isProcessing"
+              >
+                Reactivate
+              </button>
+              <button
+                *ngIf="s.approvalStatus === 'PENDING' || s.approvalStatus === 'REJECTED'"
+                type="button"
+                class="btn-sm btn-approve"
+                (click)="approveSeller(s)"
+                [disabled]="isProcessing"
+              >
+                Approve
+              </button>
+              <button
+                *ngIf="s.approvalStatus === 'PENDING'"
+                type="button"
+                class="btn-sm btn-reject"
+                (click)="openRejectModal(s)"
+                [disabled]="isProcessing"
+              >
+                Reject
+              </button>
+            </div>
+          </td>
+        </tr>
+        <tr *ngIf="filteredSellers.length === 0">
+          <td [attr.colspan]="activeStatus === 'APPROVED' ? 10 : 8" class="empty-row">
+            No {{activeStatus.toLowerCase()}} seller applications found.
+          </td>
+        </tr>
+      </tbody>
+      </table>
+    </div>
+
+    <app-pagination-bar
+      *ngIf="!isLoading"
+      [page]="currentPage"
+      [size]="pageSize"
+      [totalElements]="totalElements"
+      [totalPages]="totalPages"
+      itemLabel="sellers"
+      (pageChange)="onPageChange($event)"
+    ></app-pagination-bar>
+  </div>
+</div>
+
+<!-- View Seller Full Details Modal -->
+<div class="modal-backdrop" *ngIf="selectedSeller" (click)="closeDetails()">
+  <div class="modal-card detail-modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3>{{selectedSeller.businessName}}</h3>
+        <span class="sub-text">Seller ID: #{{selectedSeller.sellerId}} • User ID: #{{selectedSeller.userId}}</span>
+      </div>
+      <button class="modal-close" (click)="closeDetails()">×</button>
+    </div>
+
+    <div
+      *ngIf="selectedSeller.accountStatus !== 'ACTIVE' || selectedSeller.accountDeleted"
+      style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: #9a3412;"
+    >
+      <strong>🚫 Account {{ selectedSeller.accountDeleted ? 'DELETED' : selectedSeller.accountStatus }}</strong>
+      <span *ngIf="selectedSeller.accountStatusReason"> — Reason: {{ selectedSeller.accountStatusReason }}</span>
+    </div>
+
+    <div class="detail-grid">
+      <div class="detail-item"><span class="k">Owner Name</span><span class="v">{{selectedSeller.ownerName}}</span></div>
+      <div class="detail-item"><span class="k">Owner Mobile</span><span class="v">{{selectedSeller.ownerMobile}}</span></div>
+      <div class="detail-item"><span class="k">Email</span><span class="v">{{selectedSeller.ownerEmail}}</span></div>
+      <div class="detail-item"><span class="k">Customer Contact</span><span class="v">{{selectedSeller.customerContact || '—'}}</span></div>
+      <div class="detail-item"><span class="k">Store Category</span><span class="v">{{selectedSeller.storeCategory || '—'}}</span></div>
+      <div class="detail-item"><span class="k">Store Type</span><span class="v">{{selectedSeller.storeType}}</span></div>
+      <div class="detail-item full"><span class="k">Store Timings</span><span class="v">{{selectedSeller.timings || '—'}}</span></div>
+      <div class="detail-item full"><span class="k">Address</span><span class="v">{{selectedSeller.address || '—'}}</span></div>
+      <div class="detail-item"><span class="k">City / State</span><span class="v">{{selectedSeller.city || '—'}}, {{selectedSeller.state || '—'}}</span></div>
+      <div class="detail-item"><span class="k">Pincode</span><span class="v">{{selectedSeller.pincode || '—'}}</span></div>
+      <div class="detail-item"><span class="k">GST Number</span><span class="v">{{selectedSeller.gstNumber || '—'}}</span></div>
+      <div class="detail-item"><span class="k">PAN Number</span><span class="v">{{selectedSeller.panNumber || '—'}}</span></div>
+      <div class="detail-item">
+        <span class="k">Google Maps</span>
+        <span class="v">
+          <a *ngIf="selectedSeller.googleMapsUrl" [href]="selectedSeller.googleMapsUrl" target="_blank" rel="noopener" class="doc-link">
+            📍 Open Map ↗
+          </a>
+          <span *ngIf="!selectedSeller.googleMapsUrl">—</span>
+        </span>
+      </div>
+      <div class="detail-item">
+        <span class="k">Website</span>
+        <span class="v">
+          <a *ngIf="selectedSeller.websiteUrl" [href]="selectedSeller.websiteUrl" target="_blank" rel="noopener" class="doc-link">
+            {{selectedSeller.websiteUrl}} ↗
+          </a>
+          <span *ngIf="!selectedSeller.websiteUrl">—</span>
+        </span>
+      </div>
+      <div class="detail-item" *ngIf="selectedSeller.approvedDate">
+        <span class="k">Approved On</span>
+        <span class="v" style="color: #15803d; font-weight: 600;">{{selectedSeller.approvedDate | date:'dd MMM yyyy, hh:mm a'}}</span>
+      </div>
+      <div class="detail-item full" *ngIf="selectedSeller.rejectionReason">
+        <span class="k">Rejection Reason</span>
+        <span class="v" style="color: #dc2626; font-weight: 600;">{{selectedSeller.rejectionReason}}</span>
+      </div>
+    </div>
+
+    <!-- Legal Documents & Store Photo Section -->
+    <div class="docs-section">
+      <div class="docs-heading">📄 Uploaded Legal Documents & Store Photo</div>
+      <div class="docs-grid">
+        <div class="doc-card">
+          <span class="doc-label">GST / Trade License</span>
+          <ng-container *ngIf="selectedSeller.gstDocUrl; else noGst">
+            <img *ngIf="isImageUrl(selectedSeller.gstDocUrl)" [src]="selectedSeller.gstDocUrl" alt="GST Doc" class="doc-preview-img" />
+            <a [href]="selectedSeller.gstDocUrl" target="_blank" rel="noopener" class="doc-link">
+              {{isImageUrl(selectedSeller.gstDocUrl) ? 'View Full Image ↗' : '📄 Open PDF Document ↗'}}
+            </a>
+          </ng-container>
+          <ng-template #noGst><span class="doc-empty">Not uploaded</span></ng-template>
+        </div>
+
+        <div class="doc-card">
+          <span class="doc-label">PAN Card Copy</span>
+          <ng-container *ngIf="selectedSeller.panDocUrl; else noPan">
+            <img *ngIf="isImageUrl(selectedSeller.panDocUrl)" [src]="selectedSeller.panDocUrl" alt="PAN Doc" class="doc-preview-img" />
+            <a [href]="selectedSeller.panDocUrl" target="_blank" rel="noopener" class="doc-link">
+              {{isImageUrl(selectedSeller.panDocUrl) ? 'View Full Image ↗' : '📄 Open PDF Document ↗'}}
+            </a>
+          </ng-container>
+          <ng-template #noPan><span class="doc-empty">Not uploaded</span></ng-template>
+        </div>
+
+        <div class="doc-card">
+          <span class="doc-label">Store Front Photo</span>
+          <ng-container *ngIf="selectedSeller.storePhotoUrl; else noPhoto">
+            <img [src]="selectedSeller.storePhotoUrl" alt="Store Photo" class="doc-preview-img" />
+            <a [href]="selectedSeller.storePhotoUrl" target="_blank" rel="noopener" class="doc-link">
+              View Full Photo ↗
+            </a>
+          </ng-container>
+          <ng-template #noPhoto><span class="doc-empty">Not uploaded</span></ng-template>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-sm btn-view" (click)="closeDetails()">Close</button>
+      <button
+        *ngIf="selectedSeller.approvalStatus !== 'APPROVED'"
+        class="btn-sm btn-approve"
+        (click)="approveSeller(selectedSeller)"
+        [disabled]="isProcessing"
+      >
+        ✓ Approve Seller
+      </button>
+      <button
+        *ngIf="selectedSeller.approvalStatus === 'PENDING'"
+        class="btn-sm btn-reject"
+        (click)="openRejectModal(selectedSeller)"
+        [disabled]="isProcessing"
+      >
+        ✕ Reject
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Reject Reason Modal -->
+<div class="modal-backdrop" *ngIf="rejectTargetSeller" (click)="closeRejectModal()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>Reject Seller Application</h3>
+      <button class="modal-close" (click)="closeRejectModal()">×</button>
+    </div>
+    <p class="sub-text" style="margin-bottom: 12px;">
+      Provide a clear reason for rejecting <strong>{{rejectTargetSeller.businessName}}</strong> *:
+    </p>
+    <textarea
+      class="reason-textarea"
+      rows="3"
+      placeholder="e.g. Invalid GST number, blurry PAN document, or incomplete store address..."
+      [(ngModel)]="rejectionReason"
+      (input)="rejectError = ''"
+    ></textarea>
+    <div *ngIf="rejectError" style="color: #dc2626; font-size: 12.5px; font-weight: 600; margin: -10px 0 12px;">
+      ⚠️ {{rejectError}}
+    </div>
+    <div class="modal-footer">
+      <button class="btn-sm btn-view" (click)="closeRejectModal()" [disabled]="isProcessing">Cancel</button>
+      <button class="btn-sm btn-reject" (click)="confirmReject()" [disabled]="isProcessing">
+        {{isProcessing ? 'Rejecting...' : 'Confirm Reject'}}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Suspend Seller Modal -->
+<div class="modal-backdrop" *ngIf="suspendTargetSeller" (click)="closeSuspendModal()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h3>Suspend Seller Account</h3>
+      <button class="modal-close" (click)="closeSuspendModal()">×</button>
+    </div>
+    <p class="sub-text" style="margin-bottom: 10px; color: #9a3412; background: #fff7ed; border: 1px solid #fed7aa; padding: 10px 12px; border-radius: 10px;">
+      Suspending <strong>{{suspendTargetSeller.businessName}}</strong> immediately revokes portal access, suspends their store listing, and pauses all active and scheduled deals.
+    </p>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
+      <button type="button" class="btn-sm btn-view" (click)="suspendReason = 'Policy violation'">Policy violation</button>
+      <button type="button" class="btn-sm btn-view" (click)="suspendReason = 'Suspicious account activity'">Suspicious activity</button>
+      <button type="button" class="btn-sm btn-view" (click)="suspendReason = 'KYC / compliance hold'">KYC hold</button>
+    </div>
+    <textarea
+      class="reason-textarea"
+      rows="3"
+      placeholder="Optional suspension reason (e.g. policy violation, counterfeit complaint, or compliance hold)..."
+      [(ngModel)]="suspendReason"
+    ></textarea>
+    <div class="modal-footer">
+      <button class="btn-sm btn-view" (click)="closeSuspendModal()" [disabled]="isProcessing">Cancel</button>
+      <button class="btn-sm btn-reject" (click)="confirmSuspendSeller()" [disabled]="isProcessing">
+        {{isProcessing ? 'Suspending...' : 'Confirm Suspend'}}
+      </button>
+    </div>
+  </div>
+</div>

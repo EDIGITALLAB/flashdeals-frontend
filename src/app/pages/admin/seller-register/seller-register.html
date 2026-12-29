@@ -60,9 +60,43 @@
   <!-- Right Offline Store Register Form (62% Width) -->
   <div class="seller-form-container">
     <div class="seller-card">
+      <!-- Registration Submitted / Pending Approval Screen -->
+      <div *ngIf="isRegistrationSubmitted" style="text-align: center; padding: 28px 16px;">
+        <div style="width: 72px; height: 72px; margin: 0 auto 18px; border-radius: 50%; background: #dcfce7; display: flex; align-items: center; justify-content: center; font-size: 34px;">
+          🎉
+        </div>
+        <h2 class="form-title" style="margin-bottom: 10px;">Store Registration Submitted!</h2>
+        <div style="display: inline-block; background: #fef3c7; color: #b45309; font-weight: 700; font-size: 12.5px; padding: 5px 14px; border-radius: 20px; margin-bottom: 16px;">
+          ⏳ Status: Pending Admin Approval
+        </div>
+        <p style="font-size: 14.5px; color: #475569; line-height: 1.6; max-width: 460px; margin: 0 auto 18px;">
+          Your store <strong>"{{storeName}}"</strong> has been submitted for registration. Our Admin team will review your details and documents before approving your seller account.
+        </p>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; max-width: 420px; margin: 0 auto 24px;">
+          <div style="font-size: 13px; color: #64748b; margin-bottom: 4px;">Estimated Approval Time</div>
+          <div style="font-size: 15px; font-weight: 700; color: #1e1e2e;">⏱️ 24 – 48 Hours</div>
+          <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Once approved, you can sign in using your Email, Mobile number, or WhatsApp.</div>
+        </div>
+        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+          <a routerLink="/" class="btn btn-outline" style="text-decoration: none;">← Return to Home</a>
+          <a routerLink="/admin/login" class="btn btn-primary" style="text-decoration: none;">Go to Login</a>
+        </div>
+      </div>
+
+      <ng-container *ngIf="!isRegistrationSubmitted">
       <div class="form-header">
-        <h2 class="form-title">Store Partner Registration</h2>
-        <p class="form-subtitle">Register your offline shop in 3 steps to publish deals & attract buyers</p>
+        <h2 class="form-title">{{isResubmitMode ? 'Update & Resubmit Store Application' : 'Store Partner Registration'}}</h2>
+        <p class="form-subtitle">{{isResubmitMode ? 'Fix the rejected details or re-upload documents and submit again for approval' : 'Register your offline shop in 3 steps to publish deals & attract buyers'}}</p>
+      </div>
+
+      <!-- Rejection Reason Banner in Resubmit Mode -->
+      <div *ngIf="isResubmitMode" style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 14px 16px; margin-bottom: 18px;">
+        <div style="font-weight: 700; color: #b91c1c; font-size: 13.5px; margin-bottom: 4px;">
+          ❌ Rejection Reason from Admin
+        </div>
+        <div style="font-size: 13.5px; color: #7f1d1d;">
+          {{resubmitRejectionReason}}
+        </div>
       </div>
 
       <!-- Step Indicator Bar -->
@@ -81,15 +115,6 @@
           <div class="step-circle">3</div>
           <span class="step-title">Deals & Publishing</span>
         </div>
-      </div>
-
-      <!-- Error / Success Notifications -->
-      <div class="alert alert-danger" *ngIf="errorMessage">
-        ⚠️ {{errorMessage}}
-      </div>
-
-      <div class="alert alert-success" *ngIf="successMessage">
-        {{successMessage}}
       </div>
 
       <!-- Form Content -->
@@ -134,9 +159,15 @@
                 class="form-control"
                 placeholder="shop@example.com"
                 [(ngModel)]="email"
+                (blur)="checkEmailAvailability()"
+                (input)="emailAlreadyExists = false"
                 name="email"
+                [disabled]="isResubmitMode"
                 required
               />
+              <span *ngIf="emailAlreadyExists" style="display: block; margin-top: 5px; font-size: 12.5px; color: #dc2626; font-weight: 600;">
+                ⚠️ This email is already registered. <a routerLink="/admin/login" style="color: #ff3f6c; text-decoration: underline;">Sign In instead</a>
+              </span>
             </div>
             <div class="form-group flex-1">
               <label class="form-label">Owner Mobile / Contact Number *</label>
@@ -147,14 +178,53 @@
                   class="form-control phone-input"
                   placeholder="9876543210"
                   [(ngModel)]="phone"
+                  (blur)="checkMobileAvailability()"
+                  (input)="mobileAlreadyExists = false"
                   name="phone"
+                  [disabled]="isSellerPhoneVerified || sellerOtpSent"
                   required
                 />
+              </div>
+              <span *ngIf="mobileAlreadyExists" style="display: block; margin-top: 5px; font-size: 12.5px; color: #dc2626; font-weight: 600;">
+                ⚠️ This mobile number is already registered. <a routerLink="/admin/login" style="color: #ff3f6c; text-decoration: underline;">Sign In instead</a>
+              </span>
+              <div style="display: flex; gap: 8px; margin-top: 8px; align-items: center;">
+                <button
+                  *ngIf="!isSellerPhoneVerified && !sellerOtpSent"
+                  type="button"
+                  style="background: #25D366; color: #fff; border: none; border-radius: 6px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;"
+                  (click)="onSendSellerOtp()"
+                  [disabled]="isLoading"
+                >
+                  💬 Verify via WhatsApp OTP
+                </button>
+                <span *ngIf="isSellerPhoneVerified" style="font-size: 12.5px; color: #15803d; font-weight: 600;">
+                  ✅ WhatsApp Verified
+                </span>
+              </div>
+              <div *ngIf="sellerOtpSent && !isSellerPhoneVerified" style="display: flex; gap: 8px; margin-top: 8px;">
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="Enter 6-digit OTP"
+                  maxlength="6"
+                  [(ngModel)]="sellerOtp"
+                  name="sellerOtp"
+                  style="flex: 1;"
+                />
+                <button
+                  type="button"
+                  style="background: #16a34a; color: #fff; border: none; border-radius: 6px; padding: 0 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;"
+                  (click)="onVerifySellerOtp()"
+                  [disabled]="isLoading"
+                >
+                  Verify OTP
+                </button>
               </div>
             </div>
           </div>
 
-          <div class="form-row">
+          <div class="form-row" *ngIf="!isResubmitMode">
             <div class="form-group flex-1">
               <label class="form-label">Account Password *</label>
               <div class="password-input-wrapper">
@@ -441,8 +511,8 @@
               ← Back
             </button>
             <button type="submit" class="btn btn-primary btn-submit" [disabled]="isLoading">
-              <span *ngIf="!isLoading">🚀 Register Store & Publish Deals</span>
-              <span *ngIf="isLoading">Registering Store...</span>
+              <span *ngIf="!isLoading">{{isResubmitMode ? '🔄 Resubmit Store for Approval' : '🚀 Register Store & Publish Deals'}}</span>
+              <span *ngIf="isLoading">{{isResubmitMode ? 'Resubmitting...' : 'Registering Store...'}}</span>
             </button>
           </div>
         </div>
@@ -457,6 +527,7 @@
         <p>© 2025 FlashDeals Local Store Platform. Connect local shops with smart buyers.</p>
         <a routerLink="/" class="back-home-link">← Return to Main Website</a>
       </div>
+      </ng-container>
     </div>
   </div>
 </div>

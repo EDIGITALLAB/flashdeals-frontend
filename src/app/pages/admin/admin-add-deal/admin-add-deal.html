@@ -1,8 +1,8 @@
 <div class="page-container">
         <!-- Page Title Header -->
         <div class="page-header">
-          <h1 class="page-title">Add New Deal</h1>
-          <p class="page-subtitle">Create a new flash deal and make it live for your users</p>
+          <h1 class="page-title">{{isEditMode ? 'Edit Deal' : 'Add New Deal'}}</h1>
+          <p class="page-subtitle">{{isEditMode ? 'Update the deal details and save changes' : 'Create a new flash deal and make it live for your users'}}</p>
         </div>
 
         <!-- Stepper Progress Header -->
@@ -46,11 +46,18 @@
           </div>
         </div>
 
+        <!-- Loading Skeleton -->
+        <app-skeleton-loader
+          *ngIf="isLoading"
+          variant="form"
+          [cards]="1"
+          [fieldsPerCard]="6"
+        ></app-skeleton-loader>
+
         <!-- STEP 1: Basic Details -->
-        <div class="step-content" *ngIf="currentStep === 1">
-          <div class="step-grid">
-            <!-- Left Form Card -->
-            <div class="form-card">
+        <div class="step-content" *ngIf="!isLoading && currentStep === 1">
+          <!-- Basic Details Form Card (Full Width) -->
+          <div class="form-card">
               <div class="card-section-header">
                 <h3 class="section-title">• Basic Details</h3>
                 <p class="section-sub">Provide the essential information about the deal</p>
@@ -94,7 +101,7 @@
 
                 <div class="form-group">
                   <label class="form-label">Category <span class="required">*</span></label>
-                  <select class="form-control" [(ngModel)]="category">
+                  <select class="form-control" [(ngModel)]="category" (ngModelChange)="onCategoryChanged()">
                     <option value="">Select Category</option>
                     <option *ngFor="let c of categories" [value]="c">{{c}}</option>
                   </select>
@@ -104,10 +111,23 @@
                 <!-- Row 3: Deal Source & Status -->
                 <div class="form-group">
                   <label class="form-label">Deal Source <span class="required">*</span></label>
-                  <select class="form-control" [(ngModel)]="dealSource">
-                    <option value="">Select Source</option>
-                    <option *ngFor="let s of sources" [value]="s">{{s}}</option>
-                  </select>
+                  <ng-container *ngIf="isAdmin; else sellerDealSourceReadonly">
+                    <select class="form-control" [(ngModel)]="dealSource">
+                      <option value="">Select Source</option>
+                      <option *ngFor="let s of sources" [value]="s">{{s}}</option>
+                    </select>
+                    <button type="button" class="btn-link" (click)="openAddSource()">+ Add Source</button>
+                  </ng-container>
+                  <ng-template #sellerDealSourceReadonly>
+                    <input
+                      type="text"
+                      class="form-control disabled-input"
+                      [value]="dealSource"
+                      placeholder="Default Store"
+                      readonly
+                      aria-readonly="true"
+                    />
+                  </ng-template>
                 </div>
 
                 <div class="form-group">
@@ -174,20 +194,6 @@
               </div>
             </div>
 
-            <!-- Right Upload Card -->
-            <div class="side-card upload-card">
-              <div class="upload-dropzone" (click)="fileInput.click()">
-                <input type="file" #fileInput hidden (change)="onFileSelected($event)" accept="image/*" />
-                <div class="upload-icon-circle">
-                  <span class="upload-plus">+</span>
-                </div>
-                <h4 class="upload-title">Upload Deal Image</h4>
-                <p class="upload-sub">Drag and drop or click to upload</p>
-                <span class="upload-note">(JPG, PNG, WebP - Max 5MB)</span>
-              </div>
-            </div>
-          </div>
-
           <!-- Bottom Action Bar -->
           <div class="bottom-action-bar">
             <button type="button" class="btn btn-outline" routerLink="/">Cancel</button>
@@ -198,98 +204,451 @@
         </div>
 
         <!-- STEP 2: Images & Tags -->
-        <div class="step-content" *ngIf="currentStep === 2">
-          <div class="step-grid">
-            <!-- Left Section -->
-            <div class="form-card">
-              <div class="card-section-header">
-                <h3 class="section-title">Images & Tags</h3>
-                <p class="section-sub">Add product images, tags and additional details to make your deal more attractive.</p>
-              </div>
+        <div class="step-content" *ngIf="!isLoading && currentStep === 2">
+          <div class="step-grid step2-layout">
+            <!-- Left Stacked Seller Hub Cards -->
+            <div class="step2-cards-stack">
+              <!-- Card 1: Product Media Gallery -->
+              <div class="form-card seller-section-card">
+                <div class="seller-card-header">
+                  <div class="seller-header-left">
+                    <span class="seller-section-badge media">1</span>
+                    <div>
+                      <h3 class="section-title">Product Images &amp; Gallery</h3>
+                      <p class="section-sub">Upload product photos (multiple allowed). Click any thumbnail to mark it as Main Image.</p>
+                    </div>
+                  </div>
+                  <span class="section-count-pill" [class.filled]="images.length > 0">
+                    {{ images.length }} {{ images.length === 1 ? 'Photo' : 'Photos' }}
+                  </span>
+                </div>
 
-              <!-- Upload Images Gallery -->
-              <div class="form-section">
-                <label class="form-label">Upload Images</label>
                 <div class="images-gallery">
-                  <div
-                    class="image-thumb-card"
-                    *ngFor="let img of images; let i = index"
-                    [class.is-main]="i === mainImageIndex"
-                    (click)="setMainImage(i)"
-                  >
-                    <img [src]="img" alt="Deal image" />
-                    <span class="main-badge" *ngIf="i === mainImageIndex">Main Image</span>
-                    <button type="button" class="thumb-delete-btn" (click)="removeImage(i); $event.stopPropagation()">×</button>
+                  <div class="image-thumb-item" *ngFor="let img of images; let i = index">
+                    <div
+                      class="image-thumb-card"
+                      [class.is-main]="i === mainImageIndex"
+                      (click)="setMainImage(i)"
+                    >
+                      <img [src]="img" alt="Deal image" />
+                      <span class="main-badge" *ngIf="i === mainImageIndex">Main Image</span>
+                      <button type="button" class="thumb-delete-btn" (click)="removeImage(i); $event.stopPropagation()">×</button>
+                    </div>
+                    <select
+                      class="thumb-color-select"
+                      *ngIf="selectedColors.length > 0"
+                      [ngModel]="getAssignedColorForImage(img)"
+                      (ngModelChange)="assignImageToColor(img, $event)"
+                      title="Assign colour for Photo #{{ i + 1 }}"
+                    >
+                      <option value="">All Colours</option>
+                      <option *ngFor="let col of selectedColors" [value]="col.name">{{ col.name }}</option>
+                    </select>
                   </div>
 
-                  <div class="add-image-box" (click)="fileInputStep2.click()">
-                    <input type="file" #fileInputStep2 hidden (change)="onFileSelected($event)" accept="image/*" />
-                    <span class="plus-icon">+</span>
-                    <span class="add-txt">Add Image</span>
+                  <label class="add-image-box" [class.uploading]="isUploadingImage" title="Select one or multiple photos">
+                    <input
+                      type="file"
+                      #fileInputStep2
+                      multiple
+                      hidden
+                      [disabled]="isUploadingImage"
+                      (change)="onFileSelected($event)"
+                      accept="image/*"
+                    />
+                    <span class="plus-icon">{{ isUploadingImage ? '⏳' : '+' }}</span>
+                    <span class="add-txt">{{ isUploadingImage ? 'Uploading...' : 'Add Images' }}</span>
+                  </label>
+                </div>
+                <p class="field-hint media-spec-note" *ngIf="images.length > 0 && selectedColors.length === 0">
+                  Tip: Select colours in Section 4 below to assign individual photos to specific colours.
+                </p>
+                <p class="field-hint media-spec-note">
+                  Recommended: 800 × 800 px · JPG, PNG, WebP · Max 10MB each
+                </p>
+              </div>
+
+              <!-- Card 2: Product Highlights & Search Tags -->
+              <div class="form-card seller-section-card">
+                <div class="seller-card-header">
+                  <div class="seller-header-left">
+                    <span class="seller-section-badge details">2</span>
+                    <div>
+                      <h3 class="section-title">Key Highlights &amp; Search Tags</h3>
+                      <p class="section-sub">Add key selling points for buyers and keywords to improve search visibility.</p>
+                    </div>
                   </div>
                 </div>
-                <p class="field-hint">Recommended size: 800 x 800 px | Max 5MB | JPG, PNG, WebP</p>
-              </div>
 
-              <!-- Tags Section -->
-              <div class="form-section">
-                <label class="form-label">Tags</label>
-                <div class="tags-wrapper">
-                  <div class="tag-chip" *ngFor="let tag of tags; let i = index">
-                    <span>{{tag}}</span>
-                    <button type="button" class="tag-remove" (click)="removeTag(i)">×</button>
+                <!-- Highlights Sub-panel -->
+                <div class="sub-panel">
+                  <div class="sub-panel-header">
+                    <label class="form-label">Product Highlights <span class="optional">(Bullet points on product page)</span></label>
+                    <span class="sub-count-hint" *ngIf="highlights.length > 0">{{ highlights.length }} added</span>
                   </div>
-                  <div class="add-tag-inline">
+
+                  <div class="highlights-list" *ngIf="highlights.length > 0">
+                    <div class="highlight-item" *ngFor="let h of highlights; let i = index">
+                      <span class="highlight-index">{{ i + 1 }}</span>
+                      <span class="highlight-text">{{h}}</span>
+                      <button type="button" class="btn-icon-remove" (click)="removeHighlight(i)" title="Remove highlight">×</button>
+                    </div>
+                  </div>
+
+                  <div class="add-highlight-box">
                     <input
                       type="text"
-                      class="tag-input"
-                      placeholder="Add Tag"
+                      class="form-control"
+                      placeholder="e.g. Breathable mesh upper with cushioned sole &amp; 1-year warranty"
+                      [(ngModel)]="newHighlightInput"
+                      (keyup.enter)="addHighlight()"
+                    />
+                    <button type="button" class="btn btn-secondary-outline" (click)="addHighlight()">+ Add Highlight</button>
+                  </div>
+                </div>
+
+                <div class="section-divider"></div>
+
+                <!-- Tags Sub-panel -->
+                <div class="sub-panel">
+                  <div class="sub-panel-header">
+                    <label class="form-label">Search Tags <span class="optional">(Optional discovery keywords)</span></label>
+                    <span class="sub-count-hint" *ngIf="tags.length > 0">{{ tags.length }} tags</span>
+                  </div>
+
+                  <div class="add-tag-bar">
+                    <input
+                      type="text"
+                      class="form-control tag-bar-input"
+                      placeholder="e.g. running-shoes, summer-deal, sports"
                       [(ngModel)]="newTagInput"
                       (keyup.enter)="addTag()"
                     />
-                    <button type="button" class="btn-add-tag" (click)="addTag()">+ Add Tag</button>
+                    <button type="button" class="btn btn-secondary-outline" (click)="addTag()">+ Add Tag</button>
+                  </div>
+
+                  <div class="tags-wrapper" *ngIf="tags.length > 0">
+                    <div class="tag-chip" *ngFor="let tag of tags; let i = index">
+                      <span># {{tag}}</span>
+                      <button type="button" class="tag-remove" (click)="removeTag(i)" title="Remove tag">×</button>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <!-- Deal Highlights Section -->
-              <div class="form-section">
-                <label class="form-label">Deal Highlights <span class="optional">(Optional)</span></label>
-                <div class="highlights-list">
-                  <div class="highlight-item" *ngFor="let h of highlights; let i = index">
-                    <span class="drag-handle">☰</span>
-                    <span class="highlight-text">{{h}}</span>
-                    <button type="button" class="btn-icon-remove" (click)="removeHighlight(i)">🗑️</button>
+              <!-- Card 3: Sizes & Product Options -->
+              <div class="form-card seller-section-card">
+                <div class="seller-card-header">
+                  <div class="seller-header-left">
+                    <span class="seller-section-badge variants">3</span>
+                    <div>
+                      <h3 class="section-title">
+                        {{ variantProfile.adminSectionTitle }}
+                        <span class="category-context-badge">{{ category || 'General' }}</span>
+                      </h3>
+                      <p class="section-sub">{{ variantProfile.adminHint }}</p>
+                    </div>
+                  </div>
+
+                  <div class="seller-header-actions">
+                    @if (!showOptionBuilder) {
+                      <button type="button" class="btn btn-secondary-outline btn-sm" (click)="showOptionBuilder = true">
+                        {{ variantProfile.adminToggleLabel }}
+                      </button>
+                    } @else if (!variantProfile.defaultExpanded || selectedSizes.length > 0) {
+                      <button
+                        type="button"
+                        class="btn-clear-action"
+                        (click)="clearAllOptions()"
+                      >
+                        {{ selectedSizes.length > 0 ? 'Clear & Hide' : 'Not Applicable (Hide)' }}
+                      </button>
+                    }
                   </div>
                 </div>
 
-                <div class="add-highlight-box">
+                @if (showOptionBuilder) {
+                  <div class="variant-builder-content">
+                    <div class="preset-group-label">Quick Select Presets</div>
+                    <div class="preset-pills-row">
+                      <button
+                        type="button"
+                        class="preset-pill-btn"
+                        *ngFor="let ps of variantProfile.presets"
+                        [class.active]="isSizeSelected(ps)"
+                        (click)="togglePresetSize(ps)"
+                      >
+                        <span class="pill-check" *ngIf="isSizeSelected(ps)">✓</span>
+                        {{ps}}
+                      </button>
+                    </div>
+
+                    <div class="custom-option-bar">
+                      <input
+                        type="text"
+                        class="form-control custom-option-input"
+                        [placeholder]="variantProfile.customPlaceholder"
+                        [(ngModel)]="newSizeInput"
+                        (keyup.enter)="addCustomSize()"
+                      />
+                      <button type="button" class="btn btn-secondary-outline" (click)="addCustomSize()">{{ variantProfile.addButtonText }}</button>
+                    </div>
+
+                    <div class="selected-chips-box" *ngIf="selectedSizes.length > 0">
+                      <span class="selected-chips-label">Selected ({{ selectedSizes.length }}):</span>
+                      <div class="tags-wrapper">
+                        <div class="tag-chip" *ngFor="let s of selectedSizes; let i = index">
+                          <span>{{s}}</span>
+                          <button type="button" class="tag-remove" (click)="removeSize(i)">×</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <!-- Card 4: Colours, Per-Colour Photos & Stock Matrix -->
+              <div class="form-card seller-section-card">
+                <div class="seller-card-header">
+                  <div class="seller-header-left">
+                    <span class="seller-section-badge colors">4</span>
+                    <div>
+                      <h3 class="section-title">{{ variantProfile.colorSectionTitle }}</h3>
+                      <p class="section-sub">Pick available shades, upload separate colour galleries, and configure variant stock or pricing.</p>
+                    </div>
+                  </div>
+                  <span class="section-count-pill" [class.filled]="selectedColors.length > 0" *ngIf="selectedColors.length > 0">
+                    {{ selectedColors.length }} {{ selectedColors.length === 1 ? 'Colour' : 'Colours' }}
+                  </span>
+                </div>
+
+                <div class="preset-group-label">Popular Shades</div>
+                <div class="preset-pills-row">
+                  <button
+                    type="button"
+                    class="preset-color-pill"
+                    *ngFor="let pc of variantProfile.colorPresets"
+                    [class.active]="isColorSelected(pc.name)"
+                    (click)="togglePresetColor(pc)"
+                  >
+                    <span class="color-dot-preview" [style.background-color]="pc.hex"></span>
+                    <span>{{pc.name}}</span>
+                  </button>
+                </div>
+
+                <div class="custom-color-builder">
+                  <label class="color-picker-wrap" title="Pick Colour Shade">
+                    <input type="color" class="color-picker-input" [(ngModel)]="newColorHex" />
+                    <span class="color-hex-code">{{ newColorHex }}</span>
+                  </label>
                   <input
                     type="text"
-                    class="form-control"
-                    placeholder="e.g. Premium quality fabric"
-                    [(ngModel)]="newHighlightInput"
-                    (keyup.enter)="addHighlight()"
+                    class="form-control custom-color-name-input"
+                    [placeholder]="variantProfile.colorPlaceholder"
+                    [(ngModel)]="newColorName"
+                    (keyup.enter)="addCustomColor()"
                   />
-                  <button type="button" class="btn btn-secondary-outline" (click)="addHighlight()">+ Add Highlight</button>
+                  <button type="button" class="btn btn-secondary-outline" (click)="addCustomColor()">+ Add Custom Colour</button>
+                </div>
+
+                <!-- Per-Colour Multi-Image & Default Photo Manager -->
+                <div class="color-media-list" *ngIf="selectedColors.length > 0">
+                  <div class="color-media-card-multi" *ngFor="let c of selectedColors; let i = index">
+                    <div class="color-media-card-header">
+                      <div class="color-media-title-row">
+                        <span class="color-dot-preview" [style.background-color]="c.hex || '#111827'"></span>
+                        <strong>{{ c.name }}</strong>
+                        <span class="color-photo-status" [class.linked]="getColorGallery(c).length > 0">
+                          {{ getColorGallery(c).length > 0 ? (getColorGallery(c).length + ' photo' + (getColorGallery(c).length > 1 ? 's' : '') + ' · 1st Default') : 'Main photos' }}
+                        </span>
+                        <span class="color-photo-status" [class.linked]="getColorSizes(c).length > 0">
+                          {{ getColorSizes(c).length > 0 ? (getColorSizes(c).length + ' size' + (getColorSizes(c).length > 1 ? 's' : '')) : (selectedSizes.length > 0 ? 'All selected sizes' : 'No sizes') }}
+                        </span>
+                      </div>
+
+                      <div class="color-header-actions">
+                        <button
+                          type="button"
+                          class="btn-color-clear"
+                          *ngIf="getColorGallery(c).length > 0"
+                          (click)="clearColorImage(i)"
+                          title="Clear all photos for {{ c.name }}"
+                        >
+                          Clear All
+                        </button>
+                        <button type="button" class="btn-icon-remove" (click)="removeColor(i)" title="Remove {{ c.name }}">×</button>
+                      </div>
+                    </div>
+
+                    <div class="color-gallery-strip">
+                      <div
+                        class="color-gallery-item"
+                        *ngFor="let cImg of getColorGallery(c); let imgIdx = index"
+                        [class.is-default]="imgIdx === 0"
+                      >
+                        <img [src]="cImg" [alt]="c.name + ' photo ' + (imgIdx + 1)" />
+                        <span class="color-default-pill" *ngIf="imgIdx === 0">DEFAULT</span>
+                        <button
+                          type="button"
+                          class="color-set-default-btn"
+                          *ngIf="imgIdx > 0"
+                          (click)="setColorDefaultImage(i, cImg)"
+                          title="Make this the default image for {{ c.name }}"
+                        >
+                          Set Default
+                        </button>
+                        <button
+                          type="button"
+                          class="color-img-remove-btn"
+                          (click)="removeColorImage(i, cImg)"
+                          title="Remove photo"
+                        >
+                          ×
+                        </button>
+                      </div>
+
+                      <label class="color-add-photo-tile" [class.uploading]="uploadingColorIndex === i" title="Upload one or more photos for {{ c.name }}">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          hidden
+                          [disabled]="uploadingColorIndex === i"
+                          (change)="onColorImagesSelected($event, i)"
+                        />
+                        <span class="plus-icon">{{ uploadingColorIndex === i ? '⏳' : '+' }}</span>
+                        <span class="plus-label">{{ uploadingColorIndex === i ? 'Uploading...' : 'Add Photos' }}</span>
+                      </label>
+                    </div>
+
+                    <!-- Visual Picker from Top Product Gallery -->
+                    <div class="color-top-gallery-picker" *ngIf="images.length > 0">
+                      <span class="picker-hint-label">Link from Top Photos:</span>
+                      <div class="picker-thumb-row">
+                        <button
+                          type="button"
+                          class="picker-mini-thumb"
+                          *ngFor="let topImg of images; let idx = index"
+                          [class.linked]="isImageAssignedToColor(c, topImg)"
+                          (click)="toggleTopImageForColor(i, topImg)"
+                          [title]="isImageAssignedToColor(c, topImg) ? ('Remove Photo #' + (idx + 1) + ' from ' + c.name) : ('Add Photo #' + (idx + 1) + ' to ' + c.name)"
+                        >
+                          <img [src]="topImg" [alt]="'Gallery photo ' + (idx + 1)" />
+                          <span class="picker-check" *ngIf="isImageAssignedToColor(c, topImg)">✓</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Per-Colour Available Sizes -->
+                    <div class="color-sizes-panel">
+                      <div class="color-sizes-header">
+                        <span class="color-sizes-label">
+                          Available {{ variantProfile.matrixColumnLabel }}s for {{ c.name }}
+                          <small *ngIf="getColorSizes(c).length === 0">(Optional — leave unselected to use all sizes)</small>
+                        </span>
+                        <div class="color-sizes-header-actions">
+                          <button
+                            type="button"
+                            class="btn-inline-action"
+                            *ngIf="selectedSizes.length > 0"
+                            (click)="copyGlobalSizesToColor(i)"
+                          >
+                            Copy All Selected
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-inline-action danger"
+                            *ngIf="getColorSizes(c).length > 0"
+                            (click)="clearColorSizes(i)"
+                          >
+                            Clear Sizes
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="color-size-pills-row">
+                        <button
+                          type="button"
+                          class="color-size-pill"
+                          *ngFor="let ps of getColorPresetSizes()"
+                          [class.active]="isColorSizeSelected(c, ps)"
+                          (click)="toggleColorSize(i, ps)"
+                        >
+                          <span class="pill-check" *ngIf="isColorSizeSelected(c, ps)">✓</span>
+                          {{ ps }}
+                        </button>
+
+                        <span class="color-custom-size-chip" *ngFor="let cs of getCustomOnlyColorSizes(c)">
+                          <span>{{ cs }}</span>
+                          <button type="button" (click)="removeColorSizeByValue(i, cs)" title="Remove {{ cs }}">×</button>
+                        </span>
+                      </div>
+
+                      <div class="color-custom-size-add">
+                        <input
+                          type="text"
+                          class="form-control color-size-input"
+                          [placeholder]="'Custom ' + variantProfile.matrixColumnLabel.toLowerCase() + ' for ' + c.name + ' (e.g. ' + (getColorPresetSizes()[0] || 'M') + ')'"
+                          [ngModel]="getColorSizeDraft(c.name)"
+                          (ngModelChange)="setColorSizeDraft(c.name, $event)"
+                          (keyup.enter)="addCustomSizeToColor(i)"
+                        />
+                        <button type="button" class="btn btn-secondary-outline btn-sm" (click)="addCustomSizeToColor(i)">
+                          {{ variantProfile.addButtonText }}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Variant Stock & Price Overrides -->
+                <div class="variant-matrix-block" *ngIf="selectedSizes.length > 0 || selectedColors.length > 0">
+                  <div class="variant-matrix-actions">
+                    <div class="variant-matrix-caption">
+                      <strong>Variant Stock &amp; Pricing</strong>
+                      <span>Optional per-variant inventory &amp; price overrides</span>
+                    </div>
+                    <button type="button" class="btn btn-secondary-outline btn-sm" (click)="generateVariantCombinations()">
+                      {{ variants.length > 0 ? 'Refresh Stock Matrix' : 'Set Stock & Price per Variant (Optional)' }}
+                    </button>
+                  </div>
+
+                  <div class="variant-matrix-table" *ngIf="showVariantMatrix && variants.length > 0">
+                    <div class="variant-matrix-row header">
+                      <span>{{ variantProfile.matrixColumnLabel }}</span>
+                      <span>Colour</span>
+                      <span>Stock</span>
+                      <span>MRP ₹ (Opt.)</span>
+                      <span>Deal ₹ (Opt.)</span>
+                      <span></span>
+                    </div>
+                    <div class="variant-matrix-row" *ngFor="let v of variants; let i = index">
+                      <span class="variant-cell-label">{{v.size || '—'}}</span>
+                      <span class="variant-cell-label">{{v.color || '—'}}</span>
+                      <input type="number" min="0" class="form-control variant-mini-input" [(ngModel)]="v.stock" placeholder="10" />
+                      <input type="number" min="0" class="form-control variant-mini-input" [(ngModel)]="v.originalPrice" placeholder="Base MRP" />
+                      <input type="number" min="0" class="form-control variant-mini-input" [(ngModel)]="v.price" placeholder="Base Deal" />
+                      <button type="button" class="btn-icon-remove" (click)="removeVariantRow(i)" title="Remove variant">×</button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
             <!-- Right Info Summary Card -->
-            <div class="side-card info-summary-card">
+            <div class="side-card info-summary-card sticky-summary-card">
               <!-- Brand Info -->
               <div class="info-block">
                 <div class="info-header">
                   <span class="info-title">Brand Information</span>
                 </div>
                 <div class="info-content-row">
-                  <div class="info-brand-icon">
-                    <img src="nike_shoes.png" alt="Nike" class="mini-logo" />
+                  <div class="info-brand-icon info-initial-badge brand">
+                    {{ (brand || 'B').charAt(0).toUpperCase() }}
                   </div>
                   <div class="info-text">
-                    <h5 class="info-name">{{brand}}</h5>
-                    <span class="info-sub">Sports & Fitness</span>
+                    <h5 class="info-name">{{brand || 'Not Selected'}}</h5>
+                    <span class="info-sub">{{category || 'Select category in Step 1'}}</span>
                   </div>
                   <button type="button" class="btn-change" (click)="goToStep(1)">Change Brand</button>
                 </div>
@@ -303,7 +662,7 @@
                 <div class="info-content-row">
                   <div class="info-cat-icon">🛍️</div>
                   <div class="info-text">
-                    <h5 class="info-name">{{category}}</h5>
+                    <h5 class="info-name">{{category || 'Not Selected'}}</h5>
                   </div>
                   <button type="button" class="btn-change" (click)="goToStep(1)">Change Category</button>
                 </div>
@@ -312,14 +671,16 @@
               <!-- Source Info -->
               <div class="info-block">
                 <div class="info-header">
-                  <span class="info-title">Source</span>
+                  <span class="info-title">Deal Source</span>
                 </div>
                 <div class="info-content-row">
-                  <div class="info-source-icon">a</div>
-                  <div class="info-text">
-                    <h5 class="info-name">{{dealSource}}</h5>
+                  <div class="info-source-icon info-initial-badge source">
+                    {{ (dealSource || 'S').charAt(0).toUpperCase() }}
                   </div>
-                  <button type="button" class="btn-change" (click)="goToStep(1)">Change Source</button>
+                  <div class="info-text">
+                    <h5 class="info-name">{{dealSource || 'Not Selected'}}</h5>
+                  </div>
+                  <button type="button" class="btn-change" *ngIf="isAdmin" (click)="goToStep(1)">Change Source</button>
                 </div>
               </div>
             </div>
@@ -335,7 +696,7 @@
         </div>
 
         <!-- STEP 3: Pricing & Schedule -->
-        <div class="step-content" *ngIf="currentStep === 3">
+        <div class="step-content" *ngIf="!isLoading && currentStep === 3">
           <div class="step-grid">
             <!-- Left Form Card -->
             <div class="form-card">
@@ -397,19 +758,59 @@
               <!-- Schedule Section -->
               <div class="card-section-header mt-6">
                 <h3 class="section-title">Schedule</h3>
-                <p class="section-sub">Set the deal start and end date and time.</p>
+                <p class="section-sub">Set the deal start and end date/time, or keep the offer running without a time limit.</p>
+              </div>
+
+              <div class="no-expiry-toggle-bar">
+                <label class="no-expiry-checkbox-row">
+                  <input
+                    type="checkbox"
+                    [(ngModel)]="noExpiry"
+                    (ngModelChange)="onNoExpiryToggled($event)"
+                  />
+                  <span class="no-expiry-copy">
+                    <strong>Run Without Time Limit (No Expiry)</strong>
+                    <small>Turn this on to keep this deal always active with no countdown timer</small>
+                  </span>
+                </label>
+                <span class="no-expiry-pill" *ngIf="noExpiry">Ongoing Offer</span>
               </div>
 
               <div class="form-grid">
                 <div class="form-group">
                   <label class="form-label">Start Date & Time <span class="required">*</span></label>
-                  <input type="datetime-local" class="form-control" [(ngModel)]="startDate" />
+                  <input
+                    type="datetime-local"
+                    class="form-control"
+                    [(ngModel)]="startDate"
+                    [min]="minStartDate"
+                    (change)="onStartDateChanged()"
+                  />
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" *ngIf="!noExpiry; else noExpiryEndField">
                   <label class="form-label">End Date & Time <span class="required">*</span></label>
-                  <input type="datetime-local" class="form-control" [(ngModel)]="endDate" />
+                  <input
+                    type="datetime-local"
+                    class="form-control"
+                    [(ngModel)]="endDate"
+                    [min]="minEndDate"
+                    (change)="onEndDateChanged()"
+                  />
                 </div>
+
+                <ng-template #noExpiryEndField>
+                  <div class="form-group">
+                    <label class="form-label">End Date & Time</label>
+                    <input
+                      type="text"
+                      class="form-control disabled-input"
+                      value="No Expiry (Always Active)"
+                      readonly
+                      aria-readonly="true"
+                    />
+                  </div>
+                </ng-template>
               </div>
 
               <!-- Deal Visibility -->
@@ -463,7 +864,7 @@
                   </div>
 
                   <div class="preview-timer">
-                    <span class="clock-icon">⏱️</span> Ends in 5 days
+                    <span class="clock-icon">⏱️</span> {{endsInText}}
                   </div>
 
                   <button type="button" class="preview-btn">FLASH DEAL</button>
@@ -482,7 +883,7 @@
         </div>
 
         <!-- STEP 4: Review & Publish -->
-        <div class="step-content" *ngIf="currentStep === 4">
+        <div class="step-content" *ngIf="!isLoading && currentStep === 4">
           <div class="form-card review-card">
             <div class="card-section-header">
               <h3 class="section-title">Review & Publish</h3>
@@ -515,7 +916,9 @@
 
                 <div class="review-schedule-info">
                   <span class="badge-flash">{{dealType}}</span>
-                  <span class="schedule-text">Ends on 30 Apr 2025, 11:59 PM</span>
+                  <span class="schedule-text">
+                    {{ noExpiry ? 'No Expiry (Ongoing Offer)' : ('Ends on ' + (endDate ? (endDate | date:'dd MMM yyyy, hh:mm a') : '—')) }}
+                  </span>
                 </div>
 
                 <div class="review-tags-row">
@@ -572,11 +975,11 @@
                   </div>
                   <div class="kv-row">
                     <span class="k">Start Date & Time</span>
-                    <span class="v">25 Apr 2025, 10:00 AM</span>
+                    <span class="v">{{startDate ? (startDate | date:'dd MMM yyyy, hh:mm a') : '—'}}</span>
                   </div>
                   <div class="kv-row">
                     <span class="k">End Date & Time</span>
-                    <span class="v">30 Apr 2025, 11:59 PM</span>
+                    <span class="v">{{ noExpiry ? 'No Expiry (Always Active)' : (endDate ? (endDate | date:'dd MMM yyyy, hh:mm a') : '—') }}</span>
                   </div>
                   <div class="kv-row">
                     <span class="k">Stock Status</span>
@@ -603,8 +1006,9 @@
           <!-- Bottom Action Bar -->
           <div class="bottom-action-bar">
             <button type="button" class="btn btn-outline" (click)="prevStep()">← Back</button>
-            <button type="button" class="btn btn-primary btn-publish" (click)="publishDeal()">
-              🚀 Publish Deal
+            <button type="button" class="btn btn-primary btn-publish" (click)="publishDeal()" [disabled]="isPublishing">
+              <span *ngIf="!isPublishing">{{isEditMode ? '💾 Update Deal' : '🚀 Publish Deal'}}</span>
+              <span *ngIf="isPublishing">{{isEditMode ? 'Updating...' : 'Publishing...'}}</span>
             </button>
           </div>
         </div>
@@ -619,7 +1023,13 @@
     </div>
     <div class="modal-body">
       <label class="form-label">Brand Name</label>
-      <input type="text" class="form-control" placeholder="e.g. Under Armour" [(ngModel)]="newBrandName" />
+      <input
+        type="text"
+        class="form-control"
+        placeholder="e.g. Under Armour"
+        [(ngModel)]="newBrandName"
+        (input)="onBrandNameInput($event)"
+      />
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" (click)="closeAddBrand()">Cancel</button>
@@ -637,7 +1047,13 @@
     </div>
     <div class="modal-body">
       <label class="form-label">Category Name</label>
-      <input type="text" class="form-control" placeholder="e.g. Wearable Tech" [(ngModel)]="newCategoryName" />
+      <input
+        type="text"
+        class="form-control"
+        placeholder="e.g. Wearable Tech"
+        [(ngModel)]="newCategoryName"
+        (input)="onCategoryNameInput($event)"
+      />
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" (click)="closeAddCategory()">Cancel</button>
@@ -646,17 +1062,42 @@
   </div>
 </div>
 
+<!-- Add Source / Store Modal -->
+<div class="modal-backdrop" *ngIf="isAdmin && showAddSourceModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Add New Deal Source (Store)</h3>
+      <button class="modal-close" (click)="closeAddSource()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Store / Source Name <span class="required">*</span></label>
+        <input type="text" class="form-control" placeholder="e.g. My Retail Store - Branch 2" [(ngModel)]="newSourceName" />
+      </div>
+      <div class="form-group" style="margin-top: 12px;">
+        <label class="form-label">Website URL (Optional)</label>
+        <input type="text" class="form-control" placeholder="e.g. https://yourstore.com" [(ngModel)]="newSourceWebsite" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" (click)="closeAddSource()">Cancel</button>
+      <button class="btn btn-primary" (click)="saveSource()">Save Source</button>
+    </div>
+  </div>
+</div>
+
 <!-- Success Modal -->
 <div class="modal-backdrop" *ngIf="showSuccessModal">
   <div class="modal-card success-modal">
     <div class="success-icon-circle">🎉</div>
-    <h2 class="modal-success-title">Deal Published Successfully!</h2>
+    <h2 class="modal-success-title">{{isEditMode ? 'Deal Updated Successfully!' : 'Deal Published Successfully!'}}</h2>
     <p class="modal-success-sub">
-      "{{dealTitle}}" is now live on FlashDeals platform and visible to customers.
+      "{{dealTitle}}" has been {{isEditMode ? 'updated' : 'published'}} on FlashDeals platform.
     </p>
     <div class="modal-footer justify-center">
-      <button class="btn btn-outline" (click)="resetForm()">Create Another Deal</button>
-      <button class="btn btn-primary" routerLink="/">Go to Dashboard</button>
+      <button class="btn btn-outline" (click)="resetForm()" *ngIf="!isEditMode">Create Another Deal</button>
+      <button class="btn btn-outline" [routerLink]="authService.portalRoute('manage-deals')" *ngIf="isEditMode">Back to Manage Deals</button>
+      <button class="btn btn-primary" [routerLink]="authService.portalRoute('dashboard')">Go to Dashboard</button>
     </div>
   </div>
 </div>

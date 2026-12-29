@@ -1,22 +1,24 @@
 <div class="profile-card">
   <!-- Avatar details -->
   <div class="profile-header-user">
-    <div class="avatar-circle">
-      <svg viewBox="0 0 100 100" class="avatar-svg">
-        <circle cx="50" cy="50" r="50" fill="#fde8ef"/>
-        <path d="M 15 90 C 15 70, 35 65, 50 65 C 65 65, 85 70, 85 90 Z" fill="#ff3f6c" />
-        <circle cx="50" cy="42" r="20" fill="#fed6c0"/>
-        <path d="M 30 35 C 30 20, 70 20, 70 35 C 68 25, 32 25, 30 35" fill="#282c3f" stroke="#282c3f" stroke-width="4" stroke-linecap="round"/>
-        <circle cx="43" cy="40" r="2" fill="#282c3f"/>
-        <circle cx="57" cy="40" r="2" fill="#282c3f"/>
-        <path d="M 45 50 Q 50 54 55 50" fill="none" stroke="#282c3f" stroke-width="2" stroke-linecap="round"/>
-      </svg>
+    <div class="avatar-circle" [style.background]="authService.isLoggedIn() ? 'linear-gradient(135deg, var(--primary-color, #ff3f6c), #ff6b8b)' : '#f1f5f9'">
+      @if (authService.isLoggedIn()) {
+        <span style="font-size: 34px; font-weight: 800; color: #ffffff;">{{ authService.activeInitial() || 'U' }}</span>
+      } @else {
+        <img src="/default-avatar.svg" alt="Guest user" class="avatar-svg" />
+      }
     </div>
     <div class="user-meta-details">
-      <h3 class="user-name">Rahul Sharma</h3>
-      <p class="user-email">rahul.sharma@email.com</p>
-      <p class="user-phone">+91 98765 43210</p>
-      <button class="edit-profile-link" (click)="selectMenu('personal')">Edit Profile</button>
+      @if (authService.isLoggedIn()) {
+        <h3 class="user-name">{{ authService.activeDisplayName() }}</h3>
+        <p class="user-email">{{ authService.activeUser()?.email || 'No email linked' }}</p>
+        <p class="user-phone">{{ authService.activeUser()?.mobile || '' }}</p>
+        <button class="edit-profile-link" (click)="selectMenu('personal')">Edit Profile</button>
+      } @else {
+        <h3 class="user-name">Guest User</h3>
+        <p class="user-email">Sign in to view your account</p>
+        <a routerLink="/login" class="edit-profile-link" style="display:inline-block; text-decoration:none; margin-top:6px;">Sign In</a>
+      }
     </div>
   </div>
 
@@ -80,10 +82,12 @@
     </button>
   </div>
 
-  <div class="profile-menu-section border-top mt-4 pt-3" style="display:flex; justify-content:center;">
-    <button class="profile-menu-item logout-menu-btn" (click)="logout()" style="width:auto; justify-content:center; gap:8px;">
-      <span class="material-symbols-outlined menu-item-icon text-danger">logout</span>
-      <span class="menu-item-label text-danger" style="flex-grow:0;">Logout</span>
-    </button>
-  </div>
+  @if (authService.isLoggedIn()) {
+    <div class="profile-menu-section border-top mt-4 pt-3" style="display:flex; justify-content:center;">
+      <button class="profile-menu-item logout-menu-btn" (click)="logout()" style="width:auto; justify-content:center; gap:8px;">
+        <span class="material-symbols-outlined menu-item-icon text-danger">logout</span>
+        <span class="menu-item-label text-danger" style="flex-grow:0;">Logout</span>
+      </button>
+    </div>
+  }
 </div>

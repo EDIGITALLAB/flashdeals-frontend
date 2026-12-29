@@ -1,68 +1,587 @@
-<div class="page-container">
-        <div class="page-header">
-          <div>
-            <h1 class="page-title">Manage Deals</h1>
-            <p class="page-subtitle">View, edit and control all platform deals</p>
-          </div>
+<div class="page-container" [class.fixed-table-layout]="!isAdmin || viewMode === 'deals'">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">
+        {{ !isAdmin ? 'My Store Deals' : (viewMode === 'sellers' ? 'Seller Products & Deals' : 'Manage Deals') }}
+      </h1>
+      <p class="page-subtitle">
+        {{
+          !isAdmin
+            ? 'View, edit and control only your listed deals'
+            : (viewMode === 'sellers'
+                ? 'Inspect how many products and deals each seller has listed along with complete performance details'
+                : 'View, filter and manage all platform and seller deals')
+        }}
+      </p>
+    </div>
 
-          <a routerLink="/admin/add-deal" class="btn btn-primary">+ Add New Deal</a>
-        </div>
-
-        <div class="card filter-card">
-          <div class="filter-inputs">
-            <div class="search-input-wrapper">
-              <span>🔍</span>
-              <input type="text" placeholder="Search by deal title or brand..." [(ngModel)]="searchQuery" />
-            </div>
-
-            <select class="form-control select-filter" [(ngModel)]="statusFilter">
-              <option>All Status</option>
-              <option>Active</option>
-              <option>Scheduled</option>
-              <option>Draft</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="card table-card">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Deal Title</th>
-                <th>Brand</th>
-                <th>Category</th>
-                <th>Price</th>
-                <th>Discount</th>
-                <th>Clicks</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let d of filteredDeals; let i = index">
-                <td class="font-semibold">{{d.title}}</td>
-                <td>{{d.brand}}</td>
-                <td>{{d.category}}</td>
-                <td>
-                  <span class="font-bold">{{d.price}}</span>
-                  <span class="original-price">{{d.originalPrice}}</span>
-                </td>
-                <td><span class="discount-pill">{{d.discount}}</span></td>
-                <td class="font-semibold">{{d.clicks}}</td>
-                <td>
-                  <span class="badge" [ngClass]="{
-                    'badge-success': d.status === 'Active',
-                    'badge-info': d.status === 'Scheduled',
-                    'badge-gray': d.status === 'Draft'
-                  }">{{d.status}}</span>
-                </td>
-                <td>
-                  <div class="action-btns">
-                    <a routerLink="/admin/add-deal" class="icon-action-btn" title="Edit">✏️</a>
-                    <button class="icon-action-btn delete" (click)="deleteDeal(i)" title="Delete">🗑️</button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+    <div class="header-actions">
+      <div class="view-switcher" *ngIf="isAdmin">
+        <button
+          type="button"
+          class="view-tab"
+          [class.active]="viewMode === 'sellers'"
+          (click)="switchViewMode('sellers')"
+        >
+          <span class="material-symbols-outlined tab-icon">storefront</span>
+          <span>By Seller / Store</span>
+        </button>
+        <button
+          type="button"
+          class="view-tab"
+          [class.active]="viewMode === 'deals'"
+          (click)="switchViewMode('deals')"
+        >
+          <span class="material-symbols-outlined tab-icon">table_rows</span>
+          <span>All Deals</span>
+        </button>
       </div>
+
+      <button
+        type="button"
+        class="btn btn-outline-header"
+        (click)="downloadDealsExcel()"
+        [disabled]="isExportingExcel"
+        title="Download listed deals in Excel (.xlsx) format"
+      >
+        <span class="material-symbols-outlined" style="font-size: 18px;">download</span>
+        <span>{{ isExportingExcel ? 'Exporting...' : 'Download Excel' }}</span>
+      </button>
+      <button
+        type="button"
+        class="btn btn-upload-header"
+        (click)="openBulkUploadModal()"
+        title="Bulk upload deals from an Excel (.xlsx) file"
+      >
+        <span class="material-symbols-outlined" style="font-size: 18px;">upload_file</span>
+        <span>Bulk Upload</span>
+      </button>
+      <a [routerLink]="authService.portalRoute('add-deal')" class="btn btn-primary">+ Add New Deal</a>
+    </div>
+  </div>
+
+  <!-- Admin Summary KPI Strip Skeleton / Content -->
+  <app-skeleton-loader *ngIf="isAdmin && isLoading" variant="kpi" [cards]="4"></app-skeleton-loader>
+
+  <div class="kpi-strip" *ngIf="isAdmin && !isLoading">
+    <div class="kpi-card">
+      <span class="kpi-label">Approved Sellers</span>
+      <span class="kpi-value">{{ summaryTotalSellers }}</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Total Listed Deals</span>
+      <span class="kpi-value">{{ kpiTotalDeals }}</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Active Live Deals</span>
+      <span class="kpi-value text-green">{{ summaryActiveDeals }}</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Total Views / Clicks</span>
+      <span class="kpi-value">{{ summaryTotalEngagement.views | number }} / {{ summaryTotalEngagement.clicks | number }}</span>
+    </div>
+  </div>
+
+  <!-- Filters Card -->
+  <div class="card filter-card">
+    <div class="filter-inputs">
+      <div class="search-input-wrapper">
+        <span>🔍</span>
+        <input
+          type="text"
+          [placeholder]="isAdmin ? 'Search by seller, store, owner, deal title, brand, category or coupon...' : 'Search by deal title, brand or category...'"
+          [(ngModel)]="searchQuery"
+          (ngModelChange)="onSearchInput()"
+        />
+      </div>
+
+      <select *ngIf="isAdmin" class="form-control select-filter wide" [(ngModel)]="sellerFilter" (ngModelChange)="onFilterChange()">
+        <option value="ALL">All Sellers &amp; Admin</option>
+        <option *ngFor="let g of sellerDropdownOptions" [value]="g.sellerKey">
+          {{ g.businessName }} ({{ g.totalDeals }})
+        </option>
+      </select>
+
+      <select class="form-control select-filter" [(ngModel)]="statusFilter" (ngModelChange)="onFilterChange()">
+        <option value="All Status">All Status</option>
+        <option value="ACTIVE">Active</option>
+        <option value="SCHEDULED">Scheduled</option>
+        <option value="DRAFT">Draft</option>
+        <option value="PAUSED">Paused</option>
+        <option value="EXPIRED">Expired</option>
+      </select>
+
+      <button
+        *ngIf="isAdmin && viewMode === 'sellers' && filteredSellerGroups.length > 0"
+        type="button"
+        class="btn-outline-sm"
+        (click)="toggleExpandAll()"
+      >
+        {{ areAllExpanded ? 'Collapse All' : 'Expand All' }}
+      </button>
+
+      <button
+        *ngIf="searchQuery || statusFilter !== 'All Status' || sellerFilter !== 'ALL'"
+        type="button"
+        class="btn-reset-sm"
+        (click)="resetSellerFilter()"
+      >
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- MODE 1: Admin Structured Seller-Wise Inventory View -->
+  <app-skeleton-loader
+    *ngIf="isAdmin && viewMode === 'sellers' && (isLoading || isTableLoading)"
+    variant="seller-cards"
+    [cards]="3"
+  ></app-skeleton-loader>
+
+  <div *ngIf="!isLoading && !isTableLoading && isAdmin && viewMode === 'sellers'" class="seller-groups-stack">
+    <div class="card seller-group-card" *ngFor="let g of filteredSellerGroups">
+      <div class="seller-group-header" (click)="toggleSellerExpand(g.sellerKey)">
+        <div class="seller-identity">
+          <div class="seller-avatar" [class.platform]="g.isPlatformAdmin">{{ g.initials }}</div>
+          <div class="seller-meta">
+            <div class="seller-name-row">
+              <span class="seller-business">{{ g.businessName }}</span>
+              <span
+                class="badge"
+                [class.badge-success]="g.approvalStatus === 'APPROVED'"
+                [class.badge-info]="g.approvalStatus === 'ADMIN'"
+              >
+                {{ g.approvalStatus === 'ADMIN' ? 'PLATFORM ADMIN' : 'VERIFIED SELLER' }}
+              </span>
+              <span class="category-chip" *ngIf="g.storeCategory">{{ g.storeCategory }}</span>
+            </div>
+            <div class="seller-subline">
+              <span><strong>Owner:</strong> {{ g.ownerName }}</span>
+              <span>•</span>
+              <span>{{ g.mobile }}</span>
+              <span>•</span>
+              <span>{{ g.email }}</span>
+              <ng-container *ngIf="g.city && g.city !== '—'">
+                <span>•</span>
+                <span>{{ g.city }}</span>
+              </ng-container>
+            </div>
+          </div>
+        </div>
+
+        <div class="seller-metrics">
+          <div class="metric-pill total">
+            <strong>{{ g.matchingDeals.length }}</strong>
+            <span>{{ g.matchingDeals.length === 1 ? 'Product' : 'Products' }}</span>
+          </div>
+          <div class="metric-pill active" *ngIf="g.activeCount > 0">
+            <strong>{{ g.activeCount }}</strong>
+            <span>Active</span>
+          </div>
+          <div class="metric-pill scheduled" *ngIf="g.scheduledCount > 0">
+            <strong>{{ g.scheduledCount }}</strong>
+            <span>Scheduled</span>
+          </div>
+          <div class="metric-pill muted" *ngIf="g.pausedOrDraftCount + g.expiredOrCancelledCount > 0">
+            <strong>{{ g.pausedOrDraftCount + g.expiredOrCancelledCount }}</strong>
+            <span>Inactive</span>
+          </div>
+          <div class="metric-pill engagement" title="Impressions / Clicks">
+            <span>👁️ {{ g.totalViews | number }}</span>
+            <span>•</span>
+            <span>👆 {{ g.totalClicks | number }}</span>
+          </div>
+          <span class="material-symbols-outlined expand-chevron">
+            {{ expandedSellerKeys.has(g.sellerKey) ? 'expand_less' : 'expand_more' }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Expanded Deals List for this Seller -->
+      <div class="seller-group-body" *ngIf="expandedSellerKeys.has(g.sellerKey)">
+        <table class="data-table compact" *ngIf="g.matchingDeals.length > 0">
+          <thead>
+            <tr>
+              <th style="width: 64px;">Image</th>
+              <th>Product / Deal Title</th>
+              <th>Brand &amp; Category</th>
+              <th>Store Source</th>
+              <th>Pricing &amp; Discount</th>
+              <th>Coupon</th>
+              <th>Performance</th>
+              <th>Validity</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of g.matchingDeals">
+              <td>
+                <div class="deal-thumb-box">
+                  <img *ngIf="d.imageUrl" [src]="d.imageUrl" [alt]="d.title" class="deal-thumb-img" />
+                  <span *ngIf="!d.imageUrl" class="deal-thumb-placeholder">🛍️</span>
+                </div>
+              </td>
+              <td>
+                <div class="font-semibold">{{ d.title }}</div>
+                <div class="sub-desc" *ngIf="d.shortDescription">{{ d.shortDescription }}</div>
+              </td>
+              <td>
+                <div class="font-semibold">{{ d.brand }}</div>
+                <div class="sub-text">{{ d.category }}</div>
+              </td>
+              <td>{{ d.storeName }}</td>
+              <td>
+                <div>
+                  <span class="font-bold">₹{{ d.discountedPrice | number }}</span>
+                  <span class="original-price">₹{{ d.originalPrice | number }}</span>
+                </div>
+                <span class="discount-pill">{{ d.discountPercent }}% OFF</span>
+              </td>
+              <td>
+                <span class="coupon-pill" *ngIf="d.couponCode">{{ d.couponCode }}</span>
+                <span class="sub-text" *ngIf="!d.couponCode">—</span>
+              </td>
+              <td>
+                <div class="perf-cell">
+                  <span>{{ d.impressionsCount | number }} views</span>
+                  <span>{{ d.clicksCount | number }} clicks · {{ d.conversionsCount | number }} conv</span>
+                </div>
+              </td>
+              <td>
+                <div class="sub-text">{{ d.startDate ? (d.startDate | date:'dd MMM') : '—' }} →</div>
+                <div class="font-semibold">{{ d.endDate ? (d.endDate | date:'dd MMM yyyy') : 'No Expiry' }}</div>
+              </td>
+              <td>
+                <span class="badge" [ngClass]="{
+                  'badge-success': d.status === 'ACTIVE',
+                  'badge-info': d.status === 'SCHEDULED',
+                  'badge-gray': d.status === 'DRAFT' || d.status === 'PAUSED' || d.status === 'EXPIRED' || d.status === 'CANCELLED'
+                }">{{ d.status }}</span>
+              </td>
+              <td>
+                <div class="action-btns">
+                  <button type="button" class="icon-action-btn" (click)="openDealDetails(d)" title="View Full Details">👁️</button>
+                  <button type="button" class="icon-action-btn excel" (click)="downloadDealsExcel(d)" [disabled]="isExportingExcel" title="Download Deal Excel (.xlsx)">📊</button>
+                  <a [routerLink]="[authService.portalRoute('edit-deal'), d.dealId]" class="icon-action-btn" title="Edit Deal">✏️</a>
+                  <button type="button" class="icon-action-btn delete" (click)="deleteDeal(d)" title="Delete Deal">🗑️</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="seller-empty-state" *ngIf="g.matchingDeals.length === 0">
+          No products or deals listed by this seller for the selected filter.
+        </div>
+      </div>
+    </div>
+
+    <div class="card" *ngIf="filteredSellerGroups.length === 0" style="text-align: center; color: #7e818c; padding: 32px;">
+      No sellers or deals match your filters.
+    </div>
+
+    <div class="card" *ngIf="sellerFilter === 'ALL' && sellerTotalElements > 0" style="padding: 10px 18px;">
+      <app-pagination-bar
+        [page]="sellerPage"
+        [size]="sellerPageSize"
+        [totalElements]="sellerTotalElements"
+        [totalPages]="sellerTotalPages"
+        itemLabel="sellers"
+        (pageChange)="onSellerPageChange($event)"
+      ></app-pagination-bar>
+    </div>
+  </div>
+
+  <!-- MODE 2: Flat Deals Table (Default for Sellers, Toggleable for Admin) -->
+  <div class="card table-card fixed-table-card" *ngIf="!isAdmin || viewMode === 'deals'">
+    <div *ngIf="isTableLoading" class="table-loading-bar"></div>
+    <div class="table-scroll-area">
+      <app-skeleton-loader
+        *ngIf="isLoading || isTableLoading"
+        variant="table"
+        [rows]="pageSize > 6 ? 6 : pageSize"
+        [columns]="isAdmin ? 8 : 7"
+        [hasAvatar]="true"
+      ></app-skeleton-loader>
+
+      <table class="data-table" *ngIf="!isLoading && !isTableLoading">
+      <thead>
+        <tr>
+          <th style="width: 72px;">Image</th>
+          <th>Deal Title</th>
+          <th *ngIf="isAdmin">Seller / Store</th>
+          <th>Brand</th>
+          <th>Category</th>
+          <th>Price</th>
+          <th>Discount</th>
+          <th>End Date</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let d of filteredDeals">
+          <td>
+            <div class="deal-thumb-box">
+              <img *ngIf="d.imageUrl" [src]="d.imageUrl" [alt]="d.title" class="deal-thumb-img" />
+              <span *ngIf="!d.imageUrl" class="deal-thumb-placeholder">🛍️</span>
+            </div>
+          </td>
+          <td>
+            <div class="font-semibold">{{ d.title }}</div>
+            <div class="sub-text" *ngIf="d.couponCode">Code: {{ d.couponCode }}</div>
+          </td>
+          <td *ngIf="isAdmin">
+            <div class="font-semibold">{{ d.sellerDisplayName }}</div>
+            <div class="sub-text">{{ d.sellerOwnerName }}</div>
+          </td>
+          <td>{{ d.brand }}</td>
+          <td>{{ d.category }}</td>
+          <td>
+            <span class="font-bold">₹{{ d.discountedPrice | number }}</span>
+            <span class="original-price">₹{{ d.originalPrice | number }}</span>
+          </td>
+          <td><span class="discount-pill">{{ d.discountPercent }}% OFF</span></td>
+          <td class="font-semibold">{{ d.endDate ? (d.endDate | date:'dd MMM yyyy') : 'No Expiry' }}</td>
+          <td>
+            <span class="badge" [ngClass]="{
+              'badge-success': d.status === 'ACTIVE',
+              'badge-info': d.status === 'SCHEDULED',
+              'badge-gray': d.status === 'DRAFT' || d.status === 'PAUSED' || d.status === 'EXPIRED' || d.status === 'CANCELLED'
+            }">{{ d.status }}</span>
+          </td>
+          <td>
+            <div class="action-btns">
+              <button *ngIf="isAdmin" type="button" class="icon-action-btn" (click)="openDealDetails(d)" title="View Full Details">👁️</button>
+              <button type="button" class="icon-action-btn excel" (click)="downloadDealsExcel(d)" [disabled]="isExportingExcel" title="Download Deal Excel (.xlsx)">📊</button>
+              <a [routerLink]="[authService.portalRoute('edit-deal'), d.dealId]" class="icon-action-btn" title="Edit">✏️</a>
+              <button type="button" class="icon-action-btn delete" (click)="deleteDeal(d)" title="Delete">🗑️</button>
+            </div>
+          </td>
+        </tr>
+        <tr *ngIf="filteredDeals.length === 0">
+          <td [attr.colspan]="isAdmin ? 10 : 9" style="text-align: center; color: #7e818c; padding: 24px;">
+            No deals found.
+          </td>
+        </tr>
+      </tbody>
+      </table>
+    </div>
+
+    <app-pagination-bar
+      [page]="currentPage"
+      [size]="pageSize"
+      [totalElements]="totalElements"
+      [totalPages]="totalPages"
+      itemLabel="deals"
+      (pageChange)="onPageChange($event)"
+    ></app-pagination-bar>
+  </div>
+</div>
+
+<!-- Full Deal & Product Details Modal (Admin Inspection) -->
+<div class="modal-backdrop" *ngIf="selectedDeal" (click)="closeDealDetails()">
+  <div class="modal-card detail-modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3>{{ selectedDeal.title }}</h3>
+        <span class="modal-sub">Deal ID: #{{ selectedDeal.dealId }} · Product ID: #{{ selectedDeal.productId }}</span>
+      </div>
+      <button type="button" class="close-btn" (click)="closeDealDetails()">×</button>
+    </div>
+
+    <div class="detail-top-strip">
+      <div class="detail-image-wrap">
+        <img *ngIf="selectedDeal.imageUrl" [src]="selectedDeal.imageUrl" [alt]="selectedDeal.title" />
+        <span *ngIf="!selectedDeal.imageUrl" class="deal-thumb-placeholder" style="font-size: 32px;">🛍️</span>
+      </div>
+      <div class="detail-price-box">
+        <div class="detail-badges">
+          <span class="badge" [ngClass]="{
+            'badge-success': selectedDeal.status === 'ACTIVE',
+            'badge-info': selectedDeal.status === 'SCHEDULED',
+            'badge-gray': selectedDeal.status !== 'ACTIVE' && selectedDeal.status !== 'SCHEDULED'
+          }">{{ selectedDeal.status }}</span>
+          <span class="discount-pill">{{ selectedDeal.discountPercent }}% OFF</span>
+          <span class="featured-pill" *ngIf="selectedDeal.featured">Featured</span>
+        </div>
+        <div class="detail-prices">
+          <span class="deal-price-lg">₹{{ selectedDeal.discountedPrice | number }}</span>
+          <span class="original-price">₹{{ selectedDeal.originalPrice | number }}</span>
+        </div>
+        <div class="detail-perf-row">
+          <span><strong>{{ selectedDeal.impressionsCount | number }}</strong> Views</span>
+          <span>•</span>
+          <span><strong>{{ selectedDeal.clicksCount | number }}</strong> Clicks</span>
+          <span>•</span>
+          <span><strong>{{ selectedDeal.conversionsCount | number }}</strong> Conversions</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-grid">
+      <div><label>Seller / Business</label><p>{{ selectedDeal.sellerDisplayName }}</p></div>
+      <div><label>Owner Name</label><p>{{ selectedDeal.sellerOwnerName }}</p></div>
+      <div><label>Seller Mobile</label><p>{{ selectedDeal.sellerMobile }}</p></div>
+      <div><label>Seller Email</label><p>{{ selectedDeal.sellerEmail }}</p></div>
+      <div><label>Store Source</label><p>{{ selectedDeal.storeName }}</p></div>
+      <div><label>Brand / Category</label><p>{{ selectedDeal.brand }} · {{ selectedDeal.category }}</p></div>
+      <div><label>Coupon Code</label><p>{{ selectedDeal.couponCode || 'No coupon code' }}</p></div>
+      <div>
+        <label>Validity Period</label>
+        <p>{{ selectedDeal.startDate ? (selectedDeal.startDate | date:'dd MMM yyyy') : '—' }} → {{ selectedDeal.endDate ? (selectedDeal.endDate | date:'dd MMM yyyy') : 'No Expiry' }}</p>
+      </div>
+      <div class="full-span" *ngIf="selectedDeal.shortDescription">
+        <label>Short Summary</label>
+        <p>{{ selectedDeal.shortDescription }}</p>
+      </div>
+      <div class="full-span" *ngIf="selectedDeal.fullDescription">
+        <label>Full Product / Deal Description</label>
+        <p>{{ selectedDeal.fullDescription }}</p>
+      </div>
+      <div class="full-span" *ngIf="selectedDeal.additionalOffer">
+        <label>Highlights / Additional Offers</label>
+        <p>{{ selectedDeal.additionalOffer }}</p>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-outline-sm" (click)="downloadDealsExcel(selectedDeal)" [disabled]="isExportingExcel">Download Excel</button>
+      <button type="button" class="btn-outline-sm" (click)="closeDealDetails()">Close</button>
+      <a [routerLink]="[authService.portalRoute('edit-deal'), selectedDeal.dealId]" class="btn btn-primary" (click)="closeDealDetails()">Edit Deal</a>
+    </div>
+  </div>
+</div>
+
+<app-confirm-delete-modal
+  [isOpen]="pendingDeleteDeal !== null"
+  title="Delete Deal"
+  [itemName]="pendingDeleteDeal?.title || ''"
+  [isDeleting]="isDeleting"
+  (confirmed)="confirmDelete()"
+  (cancelled)="cancelDelete()"
+></app-confirm-delete-modal>
+
+<!-- Bulk Excel Upload Modal -->
+<div class="modal-backdrop" *ngIf="showBulkUploadModal" (click)="closeBulkUploadModal()">
+  <div class="modal-card bulk-modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3>Bulk Upload Deals (Excel)</h3>
+        <span class="modal-sub">Upload an <strong>.xlsx</strong> or <strong>.xls</strong> spreadsheet to create multiple deals at once</span>
+      </div>
+      <button type="button" class="close-btn" (click)="closeBulkUploadModal()" [disabled]="isUploadingBulk">×</button>
+    </div>
+
+    <div class="bulk-guide-strip" *ngIf="!bulkUploadResult">
+      <div>
+        <strong>Step 1:</strong> Download the sample Excel sheet or check your exported columns before uploading.
+        <span *ngIf="!isAdmin"> (Your deals will be added under your approved Seller store.)</span>
+      </div>
+      <button
+        type="button"
+        class="btn-outline-sm"
+        (click)="downloadDealsExcel(undefined, true)"
+        [disabled]="isExportingExcel"
+      >
+        {{ isExportingExcel ? 'Preparing...' : 'Download Sample (.xlsx)' }}
+      </button>
+    </div>
+
+    <label
+      class="bulk-dropzone"
+      *ngIf="!bulkUploadResult"
+      [class.drag-over]="isBulkDragOver"
+      (dragover)="onBulkDragOver($event)"
+      (dragleave)="onBulkDragLeave()"
+      (drop)="onBulkDrop($event)"
+    >
+      <input
+        type="file"
+        accept=".xlsx,.xls"
+        hidden
+        (change)="onBulkFileSelected($event)"
+        [disabled]="isUploadingBulk"
+      />
+      <span class="material-symbols-outlined bulk-drop-icon">upload_file</span>
+      <div class="bulk-drop-title">
+        {{ bulkSelectedFile ? bulkSelectedFile.name : 'Click to choose Excel file or drag & drop here' }}
+      </div>
+      <div class="bulk-drop-sub">
+        {{ bulkSelectedFile ? (formatFileSize(bulkSelectedFile.size) + ' • Ready to import') : 'Supports .xlsx and .xls (Max 10MB)' }}
+      </div>
+    </label>
+
+    <div class="bulk-file-bar" *ngIf="bulkSelectedFile && !bulkUploadResult">
+      <span>Selected: <strong>{{ bulkSelectedFile.name }}</strong></span>
+      <button type="button" class="btn-clear-file" (click)="clearBulkFile()" [disabled]="isUploadingBulk">Remove</button>
+    </div>
+
+    <div class="bulk-results-box" *ngIf="bulkUploadResult as res">
+      <div class="bulk-summary-strip">
+        <span class="summary-chip neutral">Total Rows: <strong>{{ res.totalRows }}</strong></span>
+        <span class="summary-chip success">Created: <strong>{{ res.successCount }}</strong></span>
+        <span class="summary-chip danger" *ngIf="res.failedCount > 0">Failed: <strong>{{ res.failedCount }}</strong></span>
+      </div>
+
+      <div class="bulk-results-scroll">
+        <table class="data-table compact">
+          <thead>
+            <tr>
+              <th>Row</th>
+              <th>Deal Title</th>
+              <th>Status</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of res.results">
+              <td class="font-semibold">#{{ row.rowNumber }}</td>
+              <td>{{ row.dealTitle }}</td>
+              <td>
+                <span class="badge" [ngClass]="row.status === 'SUCCESS' ? 'badge-success' : 'badge-danger'">
+                  {{ row.status }}
+                </span>
+              </td>
+              <td class="sub-text">
+                {{ row.status === 'SUCCESS' && row.dealId ? ('Deal #' + row.dealId + ' created') : row.message }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="modal-footer" style="margin-top: 18px;">
+      <button
+        type="button"
+        class="btn-outline-sm"
+        *ngIf="bulkUploadResult"
+        (click)="resetBulkUploadState()"
+      >
+        Upload Another File
+      </button>
+      <button type="button" class="btn-outline-sm" *ngIf="!bulkUploadResult" (click)="closeBulkUploadModal()" [disabled]="isUploadingBulk">
+        Cancel
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        *ngIf="!bulkUploadResult"
+        (click)="submitBulkUpload()"
+        [disabled]="!bulkSelectedFile || isUploadingBulk"
+      >
+        {{ isUploadingBulk ? 'Uploading & Importing...' : 'Upload & Import Deals' }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        *ngIf="bulkUploadResult"
+        (click)="closeBulkUploadModal()"
+      >
+        Done
+      </button>
+    </div>
+  </div>
+</div>

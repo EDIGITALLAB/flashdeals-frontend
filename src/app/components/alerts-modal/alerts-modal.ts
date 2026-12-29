@@ -1,7 +1,9 @@
-import { Component, Input, Output, EventEmitter, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, Input, Output, EventEmitter, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { AlertNotification } from '../../models/alert-notification.model';
+import { AuthService } from '../../services/auth.service';
+import { NotificationService } from '../../services/notification.service';
 
 @Component({
   selector: 'app-alerts-modal',
@@ -19,6 +21,7 @@ export class AlertsModal implements OnDestroy {
       if (value) {
         document.documentElement.classList.add('modal-open');
         document.body.classList.add('modal-open');
+        this.loadRealNotifications();
       } else {
         document.documentElement.classList.remove('modal-open');
         document.body.classList.remove('modal-open');
@@ -108,7 +111,33 @@ export class AlertsModal implements OnDestroy {
     }
   ];
 
-  constructor(private router: Router) {}
+  constructor(
+    private router: Router,
+    private authService: AuthService,
+    private notificationService: NotificationService,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  private loadRealNotifications(): void {
+    if (!this.authService.isLoggedIn()) return;
+    this.notificationService.getMyNotifications().subscribe({
+      next: (list) => {
+        this.notifications = (list || []).slice(0, 6).map((n) => ({
+          id: n.notificationId,
+          title: n.title,
+          message: n.message,
+          timeString: n.createdDate
+            ? new Date(n.createdDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+            : 'Just now',
+          icon: n.notificationType === 'SEARCH_MATCH' ? 'bolt' : 'notifications_active',
+          colorClass: n.notificationType === 'SEARCH_MATCH' ? 'price-drop' : 'early-access',
+          routeLink: '/notifications',
+        }));
+        this.cdr.detectChanges();
+      },
+      error: () => {},
+    });
+  }
 
   clickNotification(notif: AlertNotification) {
     this.closeModal();

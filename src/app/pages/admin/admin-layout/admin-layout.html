@@ -2,7 +2,7 @@
   <!-- Top Header / Navbar -->
   <header class="admin-header">
     <div class="header-left">
-      <a routerLink="/admin/dashboard" class="logo-container">
+      <a [routerLink]="authService.portalRoute('dashboard')" class="logo-container">
         <div class="logo-circle">
           <span class="material-symbols-outlined logo-bolt">bolt</span>
         </div>
@@ -11,15 +11,84 @@
     </div>
 
     <div class="header-right">
-      <button class="icon-btn notification-btn">
+      <a
+        [routerLink]="storefrontRoute"
+        [queryParams]="storefrontQueryParams"
+        class="btn-view-storefront"
+        [title]="authService.isSeller() ? 'Preview My Seller Storefront' : 'View Public Website'"
+      >
+        <span class="material-symbols-outlined">open_in_new</span>
+        <span>{{ authService.isSeller() ? 'View Storefront' : 'View Website' }}</span>
+      </a>
+
+      <a *ngIf="authService.isAdmin()" routerLink="/admin/notifications" class="icon-btn notification-btn" title="Send Notifications">
         <span class="material-symbols-outlined">notifications</span>
         <span class="notification-badge"></span>
-      </button>
+      </a>
 
-      <div class="user-profile">
-        <img src="cat_beauty.jpg" alt="Admin Avatar" class="avatar-img" onerror="this.src='nike_shoes.png'" />
-        <span class="user-name">Admin</span>
-        <span class="material-symbols-outlined chevron">expand_more</span>
+      <div class="profile-menu-wrapper" #profileMenuContainer>
+        <button
+          type="button"
+          class="user-profile"
+          (click)="toggleProfileMenu($event)"
+          [attr.aria-expanded]="profileMenuOpen"
+          title="Account & Profile Options"
+        >
+          <div class="avatar-initials">{{ avatarInitials }}</div>
+          <span class="user-name">{{ authService.portalDisplayName() }}</span>
+          <span class="role-chip">{{ authService.isAdmin() ? 'Admin' : 'Seller' }}</span>
+          <span class="material-symbols-outlined chevron">{{ profileMenuOpen ? 'expand_less' : 'expand_more' }}</span>
+        </button>
+
+        <div class="profile-dropdown" *ngIf="profileMenuOpen" (click)="$event.stopPropagation()">
+          <div class="dropdown-user-header">
+            <div class="avatar-initials lg">{{ avatarInitials }}</div>
+            <div class="dropdown-user-meta">
+              <div class="dropdown-name">{{ authService.portalDisplayName() }}</div>
+              <div class="dropdown-sub">{{ authService.currentUser()?.email || authService.currentUser()?.mobile || '' }}</div>
+              <span class="dropdown-role-pill">{{ authService.portalRoleLabel() }}</span>
+            </div>
+          </div>
+
+          <div class="dropdown-divider"></div>
+
+          <a [routerLink]="authService.portalRoute('profile')" class="dropdown-item" (click)="closeProfileMenu()">
+            <span class="material-symbols-outlined item-icon">manage_accounts</span>
+            <span>{{ authService.isAdmin() ? 'Edit My Profile' : 'Edit Store & Profile Details' }}</span>
+          </a>
+
+          <a [routerLink]="authService.portalRoute('add-deal')" class="dropdown-item" (click)="closeProfileMenu()">
+            <span class="material-symbols-outlined item-icon">add_circle</span>
+            <span>Add New Deal</span>
+          </a>
+
+          <a [routerLink]="authService.portalRoute('manage-deals')" class="dropdown-item" (click)="closeProfileMenu()">
+            <span class="material-symbols-outlined item-icon">inventory_2</span>
+            <span>{{ authService.isAdmin() ? 'Manage All Deals' : 'Manage My Deals' }}</span>
+          </a>
+
+          <a *ngIf="authService.isAdmin()" routerLink="/admin/settings" class="dropdown-item" (click)="closeProfileMenu()">
+            <span class="material-symbols-outlined item-icon">settings</span>
+            <span>Platform Settings</span>
+          </a>
+
+          <a
+            [routerLink]="storefrontRoute"
+            [queryParams]="storefrontQueryParams"
+            class="dropdown-item"
+            (click)="closeProfileMenu()"
+          >
+            <span class="material-symbols-outlined item-icon">open_in_new</span>
+            <span>{{ authService.isSeller() ? 'View My Storefront' : 'View Website' }}</span>
+          </a>
+
+          <div class="dropdown-divider"></div>
+
+          <button type="button" class="dropdown-item logout-item" (click)="logout()">
+            <span class="material-symbols-outlined item-icon">logout</span>
+            <span>Sign Out</span>
+          </button>
+        </div>
       </div>
     </div>
   </header>

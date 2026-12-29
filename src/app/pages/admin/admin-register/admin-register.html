@@ -35,14 +35,6 @@
         <p class="form-subtitle">Get started by entering your information below</p>
       </div>
 
-      <div class="alert alert-danger" *ngIf="errorMessage">
-        {{errorMessage}}
-      </div>
-
-      <div class="alert alert-success" *ngIf="successMessage">
-        {{successMessage}}
-      </div>
-
       <form (ngSubmit)="onSubmit()" class="register-form">
         <div class="form-group">
           <label class="form-label">Full Name</label>
@@ -66,6 +58,55 @@
             name="email"
             required
           />
+        </div>
+
+        <!-- Extra: WhatsApp OTP Verification -->
+        <div class="form-group" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px;">
+          <label class="form-label" style="color: #166534; display: flex; justify-content: space-between; align-items: center;">
+            <span>💬 WhatsApp Mobile Verification</span>
+            <span *ngIf="isWhatsappVerified" style="font-size: 12px; background: #25D366; color: #fff; padding: 2px 8px; border-radius: 12px;">✓ Verified</span>
+          </label>
+          <div style="display: flex; gap: 8px; margin-top: 6px;">
+            <input
+              type="tel"
+              class="form-control"
+              placeholder="e.g. 9876543210"
+              [(ngModel)]="whatsappMobile"
+              name="whatsappMobile"
+              [disabled]="isWhatsappVerified || otpSent"
+              style="flex: 1;"
+            />
+            <button
+              *ngIf="!isWhatsappVerified && !otpSent"
+              type="button"
+              class="btn"
+              style="background: #25D366; color: #fff; border: none; border-radius: 8px; padding: 0 14px; font-weight: 600; cursor: pointer;"
+              (click)="onSendWhatsappOtp()"
+              [disabled]="isLoading"
+            >
+              Send OTP
+            </button>
+          </div>
+          <div *ngIf="otpSent && !isWhatsappVerified" style="display: flex; gap: 8px; margin-top: 8px;">
+            <input
+              type="text"
+              class="form-control"
+              placeholder="Enter 6-digit OTP"
+              maxlength="6"
+              [(ngModel)]="whatsappOtp"
+              name="whatsappOtp"
+              style="flex: 1;"
+            />
+            <button
+              type="button"
+              class="btn"
+              style="background: #16a34a; color: #fff; border: none; border-radius: 8px; padding: 0 14px; font-weight: 600; cursor: pointer;"
+              (click)="onVerifyWhatsappOtp()"
+              [disabled]="isLoading"
+            >
+              Verify OTP
+            </button>
+          </div>
         </div>
 
         <div class="form-row">
@@ -122,7 +163,7 @@
         </div>
 
         <div class="action-buttons-stack">
-          <a routerLink="/admin/seller-register" class="btn btn-seller btn-block">
+          <a routerLink="/seller/register" class="btn btn-seller btn-block">
             <span class="btn-seller-icon">🏪</span> Register as Seller / Merchant
           </a>
 

@@ -1,3 +1,5 @@
+<app-toast-container />
+<app-seller-preview-bar *ngIf="!isAdminRoute && authService.isPortalLoggedIn()" />
 <router-outlet />
 <app-footer *ngIf="!isAdminRoute" />
 <app-mobile-nav *ngIf="!isAdminRoute" />

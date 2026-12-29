@@ -1,59 +1,155 @@
 <div class="explore-layout">
   <!-- Search header component -->
-  <app-search-header (filterToggle)="toggleMobileFilters(true)" (searchChange)="onSearchChange($event)" />
+  <app-search-header
+    [searchQuery]="searchQuery"
+    [wishlistActive]="wishlistOnly"
+    [wishlistCount]="wishlistService.count()"
+    (filterToggle)="toggleMobileFilters(true)"
+    (searchChange)="onSearchChange($event)"
+    (wishlistToggle)="toggleWishlistOnly()"
+  />
 
   <!-- Product Toolbar for Pills -->
-  <app-product-toolbar [view]="'pills'" [selectedPriceFilterLabel]="selectedPriceLabel"
-    (priceFilterChange)="onPriceFilterChange($event)" [selectedSortLabel]="selectedSortLabel"
-    (sortChange)="onSortChange($event)" />
+  <app-product-toolbar
+    [view]="'pills'"
+    [activeTab]="activeTab"
+    (tabChange)="onTabChange($event)"
+    [selectedPriceFilterLabel]="selectedPriceLabel"
+    (priceFilterChange)="onPriceFilterChange($event)"
+    [selectedSortLabel]="selectedSortLabel"
+    (sortChange)="onSortChange($event)"
+  />
 
   <!-- Inner Split: Sidebar (Filters) and Main Panel (Results) -->
   <div class="explore-content-split">
     <!-- Filters Sidebar (Left) component -->
-    <app-filter-sidebar [isOpen]="mobileFiltersOpen" (close)="toggleMobileFilters(false)" />
+    <app-filter-sidebar
+      [isOpen]="mobileFiltersOpen"
+      [categories]="sidebarCategories"
+      [brands]="sidebarBrands"
+      [selectedCategoryIds]="selectedCategoryIds"
+      [selectedBrandIds]="selectedBrandIds"
+      [minDiscount]="minDiscountFilter"
+      [maxPriceBound]="maxPriceBound"
+      [selectedMaxPrice]="sliderMaxPrice"
+      [verifiedBrandOnly]="verifiedBrandOnly"
+      (close)="toggleMobileFilters(false)"
+      (categoryIdsChange)="onCategoryIdsChange($event)"
+      (brandIdsChange)="onBrandIdsChange($event)"
+      (minDiscountChange)="onSidebarDiscountChange($event)"
+      (maxPriceChange)="onSidebarMaxPriceChange($event)"
+      (verifiedBrandOnlyChange)="onVerifiedBrandOnlyChange($event)"
+      (clearAllFilters)="resetAllFilters()"
+    />
 
     <!-- Main Results (Right) -->
     <main class="results-main">
       <!-- Product Toolbar for Header Count & Views -->
-      <app-product-toolbar [view]="'header'" [viewMode]="viewMode" (viewModeChange)="viewMode = $event" />
+      <app-product-toolbar
+        [view]="'header'"
+        [viewMode]="viewMode"
+        [totalResults]="totalElements"
+        [searchQuery]="searchQuery"
+        [isLoading]="isLoading || isDealsLoading"
+        [wishlistOnly]="wishlistOnly"
+        (viewModeChange)="viewMode = $event"
+      />
 
       <!-- Active Filter Chips -->
-      @if (searchQuery || selectedBrandFilter || selectedPriceLabel !== 'All') {
+      @if (hasAnyActiveFilter) {
       <div class="active-filter-chips">
-        @if (searchQuery) {
-        <button class="filter-chip" (click)="onSearchChange('')">
+        @if (selectedCityName && !wishlistOnly) {
+        <button type="button" class="filter-chip" (click)="clearCityFilter()" style="background: #ecfdf5; border-color: #a7f3d0; color: #047857;">
+          <span>City: {{ selectedCityName }}</span>
+          <span class="material-symbols-outlined chip-close">close</span>
+        </button>
+        }
+        @if (selectedStoreId !== null) {
+        <button type="button" class="filter-chip" (click)="clearStoreFilter()">
+          <span>Store: {{ getStoreName(selectedStoreId) }}</span>
+          <span class="material-symbols-outlined chip-close">close</span>
+        </button>
+        }
+        @if (wishlistOnly) {
+        <button type="button" class="filter-chip" (click)="toggleWishlistOnly()">
+          <span>Saved Wishlist</span>
+          <span class="material-symbols-outlined chip-close">close</span>
+        </button>
+        }
+        @if (searchQuery.trim()) {
+        <button type="button" class="filter-chip" (click)="onSearchChange('')">
           <span>Search: "{{ searchQuery }}"</span>
           <span class="material-symbols-outlined chip-close">close</span>
         </button>
         }
-        @if (selectedBrandFilter) {
-        <button class="filter-chip" (click)="selectedBrandFilter = null; onSortChange(selectedSort)">
-          <span>Brand: {{ selectedBrandFilter }}</span>
+        @if (activeTab !== 'all') {
+        <button type="button" class="filter-chip" (click)="onTabChange('all')">
+          <span>{{ activeTab === 'high_discount' ? 'High Discount (25%+)' : (activeTab === 'verified' ? 'Verified Brands' : 'Popular') }}</span>
+          <span class="material-symbols-outlined chip-close">close</span>
+        </button>
+        }
+        @for (catId of selectedCategoryIds; track catId) {
+        <button type="button" class="filter-chip" (click)="removeCategoryFilter(catId)">
+          <span>Category: {{ getCategoryName(catId) }}</span>
+          <span class="material-symbols-outlined chip-close">close</span>
+        </button>
+        }
+        @for (brandId of selectedBrandIds; track brandId) {
+        <button type="button" class="filter-chip" (click)="removeBrandFilter(brandId)">
+          <span>Brand: {{ getBrandName(brandId) }}</span>
+          <span class="material-symbols-outlined chip-close">close</span>
+        </button>
+        }
+        @if (minDiscountFilter > 0) {
+        <button type="button" class="filter-chip" (click)="onSidebarDiscountChange(0)">
+          <span>Discount: {{ minDiscountFilter }}%+</span>
           <span class="material-symbols-outlined chip-close">close</span>
         </button>
         }
         @if (selectedPriceLabel !== 'All') {
-        <button class="filter-chip" (click)="onPriceFilterChange({ min: null, max: null, label: 'All' })">
+        <button type="button" class="filter-chip" (click)="onPriceFilterChange({ min: null, max: null, label: 'All' })">
           <span>Price: {{ selectedPriceLabel }}</span>
           <span class="material-symbols-outlined chip-close">close</span>
         </button>
         }
-        <button class="chip-clear-all" (click)="resetAllFilters()">Clear All</button>
+        @if (sliderMaxPrice !== null) {
+        <button type="button" class="filter-chip" (click)="onSidebarMaxPriceChange(null)">
+          <span>Max Price: ₹{{ sliderMaxPrice | number:'1.0-0' }}</span>
+          <span class="material-symbols-outlined chip-close">close</span>
+        </button>
+        }
+        @if (verifiedBrandOnly) {
+        <button type="button" class="filter-chip" (click)="onVerifiedBrandOnlyChange(false)">
+          <span>Verified Brands Only</span>
+          <span class="material-symbols-outlined chip-close">close</span>
+        </button>
+        }
+        <button type="button" class="chip-clear-all" (click)="resetAllFilters()">Clear All</button>
       </div>
       }
 
-      @if (viewMode === 'list') {
+      @if (isLoading || isDealsLoading) {
+      <app-skeleton-loader
+        [variant]="viewMode === 'list' ? 'explore-list' : 'explore-grid'"
+        [rows]="4"
+      ></app-skeleton-loader>
+      } @else if (viewMode === 'list') {
       <!-- Products List (List View) -->
       <div class="products-list-vertical">
         @for (product of products; track product.id) {
-        <div class="product-item-card" [routerLink]="['/deal-details']" [queryParams]="{ id: product.id }">
+        <div class="product-item-card" [routerLink]="dealRoute(product.id, product.name)">
           <!-- Product Image Left -->
           <div class="product-image-section">
-            <img [src]="product.image" [alt]="product.name" class="prod-img">
-            <div class="prod-rating-badge">
-              <span>{{ product.rating }}</span>
-              <span class="rating-star">★</span>
-            </div>
+            @if (product.image) {
+              <img [src]="product.image" [alt]="product.name" class="prod-img">
+            } @else {
+              <span style="font-size: 38px; opacity: 0.65;">🛍️</span>
+            }
+            @if (product.brand) {
+              <div class="prod-rating-badge">
+                <span>{{ product.brand }}</span>
+              </div>
+            }
           </div>
 
           <!-- Product Details Center-Right -->
@@ -61,18 +157,30 @@
             <div class="prod-header-row">
               <div>
                 <h3 class="prod-title">{{ product.name }}</h3>
-                <p class="prod-store">{{ product.store }}</p>
+                <p class="prod-store">
+                  {{ product.store }} · {{ product.category }}
+                  @if (product.storeCity || product.storeState) {
+                    <span> · {{ product.storeCity ? (product.storeState ? product.storeCity + ', ' + product.storeState : product.storeCity) : product.storeState }}</span>
+                  }
+                </p>
                 <div class="prod-store-meta">
-                  <span class="prod-meta-pill verified">
-                    <span class="material-symbols-outlined">verified</span> Verified Store
-                  </span>
+                  @if (product.verifiedStore) {
+                    <span class="prod-meta-pill verified">
+                      <span class="material-symbols-outlined">verified</span> Verified Store
+                    </span>
+                  }
                   <span class="prod-meta-pill instore">
-                    <span class="material-symbols-outlined">storefront</span> In-Store Deal
+                    <span class="material-symbols-outlined">storefront</span> {{ product.storeTypeLabel || 'Partner Deal' }}
                   </span>
+                  @if (product.couponCode) {
+                    <span class="prod-meta-pill verified" style="background: #f0fdf4; color: #15803d; border: 1px dashed #86efac;">
+                      🎟️ {{ product.couponCode }}
+                    </span>
+                  }
                 </div>
               </div>
-              <button class="prod-wishlist-btn" [class.wishlisted]="isWishlisted(product.id)" (click)="toggleWishlist(product.id, $event)" aria-label="Toggle wishlist">
-                <span class="material-symbols-outlined">favorite</span>
+              <button type="button" class="prod-wishlist-btn" [class.wishlisted]="isWishlisted(product.id)" (click)="toggleWishlist(product.id, $event)" aria-label="Toggle wishlist">
+                <span class="material-symbols-outlined">{{ isWishlisted(product.id) ? 'favorite' : 'favorite_border' }}</span>
               </button>
             </div>
 
@@ -80,10 +188,13 @@
               <div class="price-container">
                 <span class="price-current">₹{{ product.price | number:'1.0-0' }}</span>
                 <span class="price-original">₹{{ product.originalPrice | number:'1.0-0' }}</span>
-                <span class="price-discount-badge">{{ product.discount }}% OFF</span>
+                @if (product.discount > 0) {
+                  <span class="price-discount-badge">{{ product.discount }}% OFF</span>
+                }
               </div>
 
               <div class="prod-right-actions">
+                @if (product.hasExpiry !== false) {
                 <div class="prod-countdown">
                   <span class="prod-timer-box">{{ getTimeSegments(product.timerString)[0] }}</span>
                   <span class="prod-timer-colon">:</span>
@@ -91,6 +202,9 @@
                   <span class="prod-timer-colon">:</span>
                   <span class="prod-timer-box">{{ getTimeSegments(product.timerString)[2] }}</span>
                 </div>
+                } @else {
+                  <span class="prod-meta-pill verified">Ongoing Offer</span>
+                }
                 <span class="btn-quick-view">
                   View Deal <span class="material-symbols-outlined">arrow_forward</span>
                 </span>
@@ -101,13 +215,34 @@
         } @empty {
         <div class="glass-empty-state">
           <div class="glass-empty-icon">
-            <span class="material-symbols-outlined">search_off</span>
+            <span class="material-symbols-outlined">{{ wishlistOnly ? 'favorite_border' : 'search_off' }}</span>
           </div>
-          <h3>No Flash Deals Found</h3>
-          <p>Try adjusting your price range or brand filters to see more deals.</p>
-          <button class="glass-empty-btn" (click)="selectedBrandFilter = null; onPriceFilterChange({ min: null, max: null, label: 'All' }); onSortChange('Relevance')">
-            Reset Filters
-          </button>
+          <h3>{{ wishlistOnly ? 'Your Wishlist is Empty' : (selectedCityName ? ('No Live Deals in ' + selectedCityName) : 'No Flash Deals Found') }}</h3>
+          <p>
+            @if (wishlistOnly) {
+              Tap the heart icon on any deal to save it here for quick access.
+            } @else if (selectedCityName) {
+              No active deals match your current filters in {{ selectedCityName }}. Browse all platform deals or reset filters.
+            } @else {
+              Try adjusting your search, category, brand, discount, or price filters to see more live deals.
+            }
+          </p>
+          <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+            @if (wishlistOnly) {
+              <button type="button" class="glass-empty-btn" (click)="toggleWishlistOnly()">
+                Browse Live Deals
+              </button>
+            } @else {
+              @if (selectedCityName) {
+                <button type="button" class="glass-empty-btn" (click)="clearCityFilter()">
+                  View All Deals
+                </button>
+              }
+              <button type="button" class="glass-empty-btn" (click)="resetAllFilters()">
+                Reset Filters
+              </button>
+            }
+          </div>
         </div>
         }
       </div>
@@ -115,22 +250,31 @@
       <!-- Products Grid (Grid View) -->
       <div class="products-grid-horizontal">
         @for (product of products; track product.id) {
-        <div class="product-grid-card" [routerLink]="['/deal-details']" [queryParams]="{ id: product.id }">
+        <div class="product-grid-card" [routerLink]="dealRoute(product.id, product.name)">
           <div class="grid-image-container">
-            <img [src]="product.image" [alt]="product.name" class="grid-img">
-            <div class="grid-rating-badge">
-              <span>{{ product.rating }}</span>
-              <span class="rating-star">★</span>
-            </div>
-            <button class="grid-wishlist-btn" [class.wishlisted]="isWishlisted(product.id)" (click)="toggleWishlist(product.id, $event)" aria-label="Toggle wishlist">
-              <span class="material-symbols-outlined">favorite</span>
+            @if (product.image) {
+              <img [src]="product.image" [alt]="product.name" class="grid-img">
+            } @else {
+              <span style="font-size: 42px; opacity: 0.65;">🛍️</span>
+            }
+            @if (product.brand) {
+              <div class="grid-rating-badge">
+                <span>{{ product.brand }}</span>
+              </div>
+            }
+            <button type="button" class="grid-wishlist-btn" [class.wishlisted]="isWishlisted(product.id)" (click)="toggleWishlist(product.id, $event)" aria-label="Toggle wishlist">
+              <span class="material-symbols-outlined">{{ isWishlisted(product.id) ? 'favorite' : 'favorite_border' }}</span>
             </button>
           </div>
 
           <div class="grid-info-container">
             <div class="grid-store-row">
-              <span class="grid-store">{{ product.store }}</span>
-              <span class="grid-discount">{{ product.discount }}% OFF</span>
+              <span class="grid-store">
+                {{ product.store }}@if (product.storeState) { · {{ product.storeState }} }
+              </span>
+              @if (product.discount > 0) {
+                <span class="grid-discount">{{ product.discount }}% OFF</span>
+              }
             </div>
             <h3 class="grid-title">{{ product.name }}</h3>
 
@@ -149,15 +293,49 @@
         } @empty {
         <div class="glass-empty-state">
           <div class="glass-empty-icon">
-            <span class="material-symbols-outlined">search_off</span>
+            <span class="material-symbols-outlined">{{ wishlistOnly ? 'favorite_border' : 'search_off' }}</span>
           </div>
-          <h3>No Flash Deals Found</h3>
-          <p>Try adjusting your price range or brand filters to see more deals.</p>
-          <button class="glass-empty-btn" (click)="selectedBrandFilter = null; onPriceFilterChange({ min: null, max: null, label: 'All' }); onSortChange('Relevance')">
-            Reset Filters
-          </button>
+          <h3>{{ wishlistOnly ? 'Your Wishlist is Empty' : (selectedCityName ? ('No Live Deals in ' + selectedCityName) : 'No Flash Deals Found') }}</h3>
+          <p>
+            @if (wishlistOnly) {
+              Tap the heart icon on any deal to save it here for quick access.
+            } @else if (selectedCityName) {
+              No active deals match your current filters in {{ selectedCityName }}. Browse all platform deals or reset filters.
+            } @else {
+              Try adjusting your search, category, brand, discount, or price filters to see more live deals.
+            }
+          </p>
+          <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+            @if (wishlistOnly) {
+              <button type="button" class="glass-empty-btn" (click)="toggleWishlistOnly()">
+                Browse Live Deals
+              </button>
+            } @else {
+              @if (selectedCityName) {
+                <button type="button" class="glass-empty-btn" (click)="clearCityFilter()">
+                  View All Deals
+                </button>
+              }
+              <button type="button" class="glass-empty-btn" (click)="resetAllFilters()">
+                Reset Filters
+              </button>
+            }
+          </div>
         </div>
         }
+      </div>
+      }
+
+      @if (!isLoading && !isDealsLoading && !wishlistOnly && totalElements > 0) {
+      <div class="explore-pagination-card" style="background: rgba(255,255,255,0.8); border-radius: 16px; padding: 6px 20px 14px; border: 1px solid rgba(255,255,255,0.9);">
+        <app-pagination-bar
+          [page]="currentPage"
+          [size]="pageSize"
+          [totalElements]="totalElements"
+          [totalPages]="totalPages"
+          itemLabel="deals"
+          (pageChange)="onPageChange($event)"
+        ></app-pagination-bar>
       </div>
       }
     </main>

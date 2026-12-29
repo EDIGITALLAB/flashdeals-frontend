@@ -9,6 +9,25 @@
     </div>
   </header>
 
+  @if (!authService.isLoggedIn()) {
+    <div style="max-width: 520px; margin: 48px auto; background: rgba(255,255,255,0.92); border: 1px solid #e2e8f0; border-radius: 20px; padding: 36px 28px; text-align: center; box-shadow: 0 12px 32px rgba(15,23,42,0.08);">
+      <img src="/default-avatar.svg" alt="Guest User" style="width: 76px; height: 76px; border-radius: 50%; margin-bottom: 14px;" />
+      <h2 style="margin: 0 0 8px; font-size: 22px; color: #0f172a;">Sign in to view your Profile</h2>
+      <p style="margin: 0 0 22px; font-size: 14px; color: #64748b; line-height: 1.5;">
+        Log in with your customer account to manage your profile details, saved deals, and notifications.
+      </p>
+      <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
+        <a routerLink="/login" class="btn-profile btn-primary" style="text-decoration: none;">
+          <span class="material-symbols-outlined">login</span>
+          <span>Sign In</span>
+        </a>
+        <a routerLink="/register" class="btn-profile btn-secondary" style="text-decoration: none;">
+          <span class="material-symbols-outlined">person_add</span>
+          <span>Create Account</span>
+        </a>
+      </div>
+    </div>
+  } @else {
   <div class="profile-layout-container" [class.mobile-show-sidebar]="mobileView === 'sidebar'" [class.mobile-show-details]="mobileView === 'details'">
     <!-- Left: Profile Sidebar -->
         <div class="profile-sidebar-wrapper">
@@ -392,4 +411,5 @@
         </div>
 
       </div>
+  }
 </div>

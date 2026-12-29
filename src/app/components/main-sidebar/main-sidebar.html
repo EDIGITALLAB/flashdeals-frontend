@@ -29,7 +29,31 @@
     </div>
 
     <div class="nav-group nav-group-bottom">
-      <a routerLink="/profile" class="nav-item" routerLinkActive="active" title="Profile & Settings">
+      <a
+        *ngIf="authService.isLoggedIn()"
+        [routerLink]="profileRoute"
+        class="sidebar-user-chip"
+        [title]="authService.activeDisplayName() + ' (' + authService.portalRoleLabel() + ')'"
+      >
+        <div class="sidebar-user-avatar">{{ authService.activeInitial() || 'U' }}</div>
+        <div class="sidebar-user-meta nav-label">
+          <span class="sidebar-user-name">{{ authService.activeDisplayName() }}</span>
+          <span class="sidebar-user-role">{{ authService.portalRoleLabel() }}</span>
+        </div>
+      </a>
+
+      <a
+        *ngIf="authService.isSeller() || authService.isAdmin()"
+        [routerLink]="authService.portalRoute('dashboard')"
+        class="nav-item"
+        routerLinkActive="active"
+        [title]="authService.isAdmin() ? 'Admin Dashboard' : 'Seller Dashboard'"
+      >
+        <span class="material-symbols-outlined">dashboard</span>
+        <span class="nav-label">{{ authService.isAdmin() ? 'Admin Dashboard' : 'Seller Dashboard' }}</span>
+      </a>
+
+      <a *ngIf="authService.isLoggedIn()" [routerLink]="profileRoute" class="nav-item" routerLinkActive="active" title="Profile & Settings">
         <span class="material-symbols-outlined">manage_accounts</span>
         <span class="nav-label">Profile & Settings</span>
       </a>
@@ -41,7 +65,7 @@
       </a>
 
       <!-- Show Login if Not Logged In -->
-      <a *ngIf="!authService.isLoggedIn()" routerLink="/admin/login" class="nav-item" title="Login">
+      <a *ngIf="!authService.isLoggedIn()" routerLink="/login" class="nav-item" title="Login">
         <span class="material-symbols-outlined">login</span>
         <span class="nav-label">Login</span>
       </a>

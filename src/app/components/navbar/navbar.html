@@ -10,16 +10,21 @@
 
   <!-- Desktop search bar -->
   <div class="search-container">
-    <span class="material-symbols-outlined search-icon">search</span>
-    <input type="text" class="search-input" placeholder="Search for brands, categories or deals...">
+    <span class="material-symbols-outlined search-icon" (click)="onSearchSubmit()" style="cursor: pointer;">search</span>
+    <input
+      type="text"
+      class="search-input"
+      [(ngModel)]="navSearchQuery"
+      (keydown.enter)="onSearchSubmit()"
+      placeholder="Search for brands, categories or deals..."
+    />
   </div>
 
   <!-- Desktop Navigation Shortcuts -->
   <nav class="desktop-top-nav">
-    <a href="#" class="top-nav-link"><span class="material-symbols-outlined nav-link-icon">grid_view</span> <span>Categories</span></a>
-    <a href="#" class="top-nav-link"><span class="material-symbols-outlined nav-link-icon">stars</span> <span>Top Brands</span></a>
+    <a routerLink="/explore" class="top-nav-link"><span class="material-symbols-outlined nav-link-icon">grid_view</span> <span>Categories</span></a>
+    <a routerLink="/stores" class="top-nav-link"><span class="material-symbols-outlined nav-link-icon">storefront</span> <span>Stores</span></a>
     <a routerLink="/explore" class="top-nav-link"><span class="material-symbols-outlined nav-link-icon">bolt</span> <span>Deals</span></a>
-
   </nav>
 
   <!-- Mobile search icon button (visible only on mobile) -->
@@ -28,33 +33,22 @@
   </button>
 
   <div class="header-actions">
-    <div class="location-picker-container">
-      <div class="location-picker" (click)="toggleDropdown($event)">
-        <span class="material-symbols-outlined loc-icon">location_on</span>
-        <span class="location-name">{{ selectedLocation }}</span>
-        <span class="material-symbols-outlined dropdown-icon" [class.rotated]="showDropdown">keyboard_arrow_down</span>
-      </div>
+    <app-state-picker />
 
-      <!-- Dropdown Menu -->
-      @if (showDropdown) {
-        <div class="location-dropdown shadow-lg border">
-          @for (loc of locations; track loc) {
-            <div class="location-item" [class.active]="loc === selectedLocation" (click)="selectLocation(loc, $event)">
-              <span class="material-symbols-outlined check-icon" [style.visibility]="loc === selectedLocation ? 'visible' : 'hidden'">check</span>
-              <span class="item-text">{{ loc }}</span>
-            </div>
-          }
-        </div>
+    <app-notification-dropdown />
+
+    <button
+      class="icon-btn wishlist-btn"
+      (click)="goToWishlist()"
+      [title]="wishlistService.count() > 0 ? 'Saved Wishlist (' + wishlistService.count() + ')' : 'Wishlist'"
+    >
+      <span
+        class="material-symbols-outlined"
+        [style.color]="wishlistService.count() > 0 ? 'var(--primary-color)' : ''"
+      >{{ wishlistService.count() > 0 ? 'favorite' : 'favorite_border' }}</span>
+      @if (wishlistService.count() > 0) {
+        <span class="badge">{{ wishlistService.count() }}</span>
       }
-    </div>
-
-    <button class="icon-btn notification-btn" (click)="goToNotifications()" title="Notifications">
-      <span class="material-symbols-outlined">notifications</span>
-      <span class="badge">3</span>
-    </button>
-
-    <button class="icon-btn wishlist-btn" (click)="goToWishlist()" title="Wishlist">
-      <span class="material-symbols-outlined">favorite_border</span>
     </button>
 
     <!-- Theme Switcher Button (Top Right) -->
@@ -62,8 +56,85 @@
       <span class="material-symbols-outlined">palette</span>
     </button>
 
-    <div class="user-avatar-btn" title="Profile">
-      <span>E</span>
+    <div class="user-profile-menu" #profileMenuContainer>
+      <button
+        type="button"
+        class="user-avatar-btn"
+        [class.logged-in]="authService.isLoggedIn()"
+        [class.guest-avatar]="!authService.isLoggedIn()"
+        (click)="toggleProfileMenu($event)"
+        [title]="authService.isLoggedIn() ? (activeDisplayName + ' - Account') : 'Sign In / Profile'"
+        aria-label="User Profile Menu"
+      >
+        @if (authService.isLoggedIn()) {
+          <span class="user-avatar-letter">{{ activeInitial }}</span>
+        } @else {
+          <img src="/default-avatar.svg" alt="Default User" class="default-avatar-img" />
+        }
+      </button>
+
+      @if (showProfileMenu) {
+        <div class="user-dropdown-panel" (click)="$event.stopPropagation()">
+          @if (authService.isLoggedIn()) {
+            <div class="user-dd-header">
+              <div class="user-dd-avatar">{{ activeInitial }}</div>
+              <div class="user-dd-meta">
+                <div class="user-dd-name">{{ activeDisplayName }}</div>
+                <div class="user-dd-sub">{{ activeSubtext }}</div>
+                <span class="user-dd-role-pill">{{ authService.portalRoleLabel() }}</span>
+              </div>
+            </div>
+            <div class="user-dd-divider"></div>
+            @if (authService.isSeller() && authService.portalUser()?.userId) {
+              <a
+                [routerLink]="['/store-details']"
+                [queryParams]="{ sellerId: authService.portalUser()!.userId }"
+                class="user-dd-item"
+                (click)="closeProfileMenu()"
+              >
+                <span class="material-symbols-outlined">storefront</span>
+                <span>My Seller Storefront</span>
+              </a>
+            }
+            @if (authService.isSeller() || authService.isAdmin()) {
+              <a [routerLink]="authService.portalRoute('dashboard')" class="user-dd-item" (click)="closeProfileMenu()">
+                <span class="material-symbols-outlined">dashboard</span>
+                <span>{{ authService.isAdmin() ? 'Admin Dashboard' : 'Seller Dashboard' }}</span>
+              </a>
+            }
+            <a [routerLink]="activeProfileRoute" class="user-dd-item" (click)="closeProfileMenu()">
+              <span class="material-symbols-outlined">manage_accounts</span>
+              <span>Profile &amp; Settings</span>
+            </a>
+            <button type="button" class="user-dd-item" (click)="goToWishlist(); closeProfileMenu()">
+              <span class="material-symbols-outlined">favorite</span>
+              <span>Saved Wishlist</span>
+            </button>
+            <div class="user-dd-divider"></div>
+            <button type="button" class="user-dd-item danger" (click)="logoutActiveUser()">
+              <span class="material-symbols-outlined">logout</span>
+              <span>Logout</span>
+            </button>
+          } @else {
+            <div class="user-dd-guest-header">
+              <img src="/default-avatar.svg" alt="Guest user" class="user-dd-guest-img" />
+              <div class="user-dd-meta">
+                <div class="user-dd-name">Welcome to FlashDeals</div>
+                <div class="user-dd-sub">Sign in for personalized deals &amp; alerts</div>
+              </div>
+            </div>
+            <div class="user-dd-divider"></div>
+            <a routerLink="/login" class="user-dd-item primary" (click)="closeProfileMenu()">
+              <span class="material-symbols-outlined">login</span>
+              <span>Sign In</span>
+            </a>
+            <a routerLink="/register" class="user-dd-item" (click)="closeProfileMenu()">
+              <span class="material-symbols-outlined">person_add</span>
+              <span>Create Account</span>
+            </a>
+          }
+        </div>
+      }
     </div>
   </div>
 </header>
@@ -72,8 +143,15 @@
 @if (showMobileSearch) {
   <div class="mobile-search-overlay" (click)="$event.stopPropagation()">
     <div class="mobile-search-bar-container">
-      <span class="material-symbols-outlined mobile-search-icon-inner">search</span>
-      <input type="text" class="mobile-search-input" placeholder="Search brands, deals..." autofocus>
+      <span class="material-symbols-outlined mobile-search-icon-inner" (click)="onSearchSubmit()">search</span>
+      <input
+        type="text"
+        class="mobile-search-input"
+        [(ngModel)]="navSearchQuery"
+        (keydown.enter)="onSearchSubmit()"
+        placeholder="Search brands, deals..."
+        autofocus
+      />
       <button class="mobile-search-close" (click)="toggleMobileSearch()">
         <span class="material-symbols-outlined">close</span>
       </button>

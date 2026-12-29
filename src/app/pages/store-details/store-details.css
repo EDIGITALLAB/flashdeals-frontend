@@ -22,8 +22,8 @@ app-main-sidebar {
   display: block;
   flex-shrink: 0;
   position: sticky;
-  top: 80px;
-  height: calc(100vh - 80px);
+  top: calc(80px + var(--preview-bar-h, 0px));
+  height: calc(100vh - 80px - var(--preview-bar-h, 0px));
   align-self: flex-start;
   z-index: 100;
   transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -56,7 +56,12 @@ app-main-sidebar {
 }
 
 .store-cover-image {
-  height: 220px;
+  height: 185px;
+  background-color: #0f172a;
+  background-image:
+    radial-gradient(at 15% 20%, rgba(255, 63, 108, 0.34) 0px, transparent 55%),
+    radial-gradient(at 85% 15%, rgba(56, 189, 248, 0.25) 0px, transparent 50%),
+    linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #331932 100%);
   background-size: cover;
   background-position: center;
   position: relative;
@@ -65,7 +70,7 @@ app-main-sidebar {
 .cover-gradient-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(30, 30, 46, 0.3) 0%, rgba(30, 30, 46, 0.95) 100%);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.18) 0%, rgba(15, 23, 42, 0.88) 100%);
 }
 
 .store-profile-header-content {
@@ -930,4 +935,54 @@ app-main-sidebar {
   .main-content {
     padding: 16px;
   }
+}
+
+.store-deal-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.store-deal-price {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.store-deal-mrp {
+  font-size: 13px;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.store-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 40px 24px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+}
+
+.store-empty-card .material-symbols-outlined {
+  font-size: 42px;
+  color: #ff3f6c;
+}
+
+.store-empty-card h2,
+.store-empty-card h3 {
+  margin: 0;
+  color: #0f172a;
+}
+
+.store-empty-card p {
+  margin: 0 0 6px;
+  max-width: 440px;
+  font-size: 14px;
+  color: #64748b;
+  line-height: 1.5;
 }
